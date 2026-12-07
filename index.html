@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Comunicación Star | Red P2P, Perfiles, Muro, Videos y Deslizamiento</title>
+  <title>Comunicación Star | Red P2P, Catálogo PDF, Redes y Modo Offline</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <style>
     :root {
       --bg-main: #070b14;
@@ -26,16 +27,49 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: var(--bg-main); color: var(--text-main); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
-    .star-logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: 0.3px; }
-    .star-logo svg { flex-shrink: 0; filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.45)); }
+    .star-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.3px; }
+
+    .moon-notif-btn {
+      position: relative; width: 44px; height: 44px; border-radius: 50%;
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      background: radial-gradient(circle at 30% 30%, #1d2b4d, #0b1120);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; padding: 0; flex-shrink: 0;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .moon-notif-btn.has-alerts {
+      border-color: var(--accent); box-shadow: 0 0 14px rgba(255, 123, 0, 0.55);
+      animation: moonPulse 1.6s infinite;
+    }
+    @keyframes moonPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(255, 209, 102, 0.45); }
+      50% { box-shadow: 0 0 18px rgba(255, 123, 0, 0.85); }
+    }
+    .moon-crescent {
+      position: absolute; inset: 3px; border-radius: 50%;
+      border-left: 4px solid var(--star-gold); border-top: 2px solid rgba(255, 209, 102, 0.35);
+      transform: rotate(-18deg); pointer-events: none;
+    }
+    .moon-center-star {
+      position: relative; z-index: 2; color: var(--star-gold); font-size: 1.05rem;
+      line-height: 1; text-shadow: 0 0 8px rgba(255, 209, 102, 0.7); margin-left: 3px;
+    }
+    .moon-center-count {
+      position: relative; z-index: 3; display: none; min-width: 22px; height: 22px;
+      padding: 0 5px; border-radius: 999px; background: linear-gradient(135deg, var(--accent), var(--red));
+      color: #fff; font-size: 0.72rem; font-weight: 900; align-items: center; justify-content: center;
+      line-height: 1; margin-left: 3px; box-shadow: 0 0 8px rgba(255, 59, 92, 0.7);
+    }
+    .moon-notif-btn.has-alerts .moon-center-star { display: none; }
+    .moon-notif-btn.has-alerts .moon-center-count { display: inline-flex; }
 
     header {
-      background: var(--bg-card); padding: 9px 12px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; z-index: 20;
+      background: var(--bg-card); padding: 7px 12px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; z-index: 20; gap: 6px;
     }
     .status-pill {
-      display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem;
-      background: rgba(0, 230, 118, 0.12); color: var(--green); padding: 3px 8px; border-radius: 20px;
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.69rem;
+      background: rgba(0, 230, 118, 0.12); color: var(--green); padding: 2px 7px; border-radius: 20px;
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
 
@@ -45,15 +79,6 @@
     }
     select:focus, input:focus, textarea:focus { border-color: var(--accent); }
     .lang-select { width: auto; padding: 5px 7px; font-size: 0.8rem; }
-
-    #toast-banner {
-      position: fixed; top: 54px; left: 50%; transform: translateX(-50%) translateY(-140%);
-      width: calc(100% - 24px); max-width: 430px; background: #16223b;
-      border: 1px solid var(--star-gold); box-shadow: 0 12px 30px rgba(0,0,0,0.75);
-      border-radius: 12px; padding: 10px 12px; z-index: 95; transition: transform 0.28s ease;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
-    #toast-banner.show { transform: translateX(-50%) translateY(0); }
 
     .overlay-screen {
       position: fixed; inset: 0; background: radial-gradient(circle at top, #131d36 0%, #070b14 75%);
@@ -83,61 +108,74 @@
     .compliance-check input { width: auto; margin-top: 2px; }
 
     .btn {
-      border: none; border-radius: 10px; padding: 11px 14px; font-weight: 700; font-size: 0.9rem;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%;
+      border: none; border-radius: 10px; padding: 10px 13px; font-weight: 700; font-size: 0.86rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
     }
     .btn-primary { background: linear-gradient(135deg, var(--accent), #ff5500); color: #fff; }
     .btn-cyan { background: rgba(0, 210, 255, 0.15); color: var(--cyan); border: 1px solid rgba(0, 210, 255, 0.3); }
     .btn-green { background: rgba(0, 230, 118, 0.15); color: var(--green); border: 1px solid rgba(0, 230, 118, 0.3); }
     .btn-purple { background: rgba(179, 136, 255, 0.15); color: var(--purple); border: 1px solid rgba(179, 136, 255, 0.3); }
     .btn-red { background: rgba(255, 59, 92, 0.18); color: var(--red); border: 1px solid rgba(255, 59, 92, 0.35); }
+    .btn-wa { background: rgba(37, 211, 102, 0.16); color: #25d366; border: 1px solid rgba(37, 211, 102, 0.4); }
 
     main {
       flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px;
-      scroll-behavior: smooth; scroll-snap-type: y proximity;
+      scroll-behavior: smooth;
     }
     .view { display: none; flex-direction: column; gap: 10px; flex: 1; }
     .view.active { display: flex; }
 
     .node-banner {
       background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .node-user-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .mini-avatar {
-      width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--star-gold);
+      width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--star-gold);
       background: var(--bg-input); flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
     .mini-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .id-tag {
       font-family: monospace; font-weight: 800; color: var(--star-gold);
-      background: rgba(255, 209, 102, 0.12); padding: 3px 8px; border-radius: 7px; font-size: 0.78rem;
+      background: rgba(255, 209, 102, 0.12); padding: 3px 8px; border-radius: 7px; font-size: 0.76rem;
     }
 
-    .connect-bar { display: flex; gap: 5px; align-items: center; }
-    .connect-bar input { flex: 1; padding: 8px 10px; font-size: 0.85rem; }
+    .connect-bar { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .connect-bar input { flex: 1; min-width: 140px; padding: 8px 10px; font-size: 0.85rem; }
     .icon-sq {
       width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
       background: var(--bg-input); color: var(--text-main); cursor: pointer; font-size: 0.94rem; flex-shrink: 0;
     }
     .chat-feed {
       flex: 1; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; min-height: 185px;
+      padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; min-height: 175px;
     }
     .bubble {
-      max-width: 85%; padding: 9px 12px; border-radius: 13px; font-size: 0.92rem; line-height: 1.4;
+      max-width: 88%; padding: 9px 12px; border-radius: 13px; font-size: 0.9rem; line-height: 1.4;
       background: var(--bg-input); border: 1px solid var(--border); align-self: flex-start;
     }
     .bubble.me { background: #241811; border-color: var(--accent); align-self: flex-end; }
-    .bubble-meta { font-size: 0.68rem; color: var(--text-muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 8px; }
+    .bubble-meta { font-size: 0.68rem; color: var(--text-muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .attachment-box {
       margin-top: 5px; padding: 7px 9px; border-radius: 8px; background: rgba(0, 210, 255, 0.08);
-      border: 1px solid rgba(0, 210, 255, 0.25); font-size: 0.82rem; color: var(--cyan);
+      border: 1px solid rgba(0, 210, 255, 0.25); font-size: 0.8rem; color: var(--cyan);
     }
 
-.composer, .card-box {
+    .reactions-bar {
+      display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; padding-top: 5px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .react-chip {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+      color: var(--text-main); border-radius: 999px; padding: 2px 7px; font-size: 0.72rem;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+    }
+    .react-chip.active {
+      background: rgba(255, 123, 0, 0.22); border-color: var(--accent); color: var(--star-gold); font-weight: 700;
+    }
+
+    .composer, .card-box {
       background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px;
-      scroll-snap-align: start;
     }
     .tools-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 7px; margin-bottom: 7px; border-bottom: 1px solid var(--border); }
     .chip {
@@ -154,34 +192,36 @@
       font-size: 0.74rem; font-weight: 700; margin-bottom: 5px;
     }
     .post-link-box {
-      margin-top: 6px; font-size: 0.74rem; color: var(--cyan); word-break: break-all;
+      margin-top: 6px; font-size: 0.73rem; color: var(--cyan); word-break: break-all;
       background: rgba(0, 210, 255, 0.07); padding: 5px 8px; border-radius: 7px;
     }
+    .social-bar {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+    }
+    .social-pill {
+      display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
+      background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main);
+      padding: 5px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+    }
+    .social-pill:hover { border-color: var(--cyan); color: var(--cyan); }
 
-    /* SECCIONES ORDENADAS Y DESLIZAMIENTO HORIZONTAL */
     .section-divider {
       display: flex; justify-content: space-between; align-items: center;
       background: var(--bg-input); border-left: 4px solid var(--accent);
-      padding: 7px 11px; border-radius: 10px; margin-top: 4px;
+      padding: 7px 11px; border-radius: 10px; margin-top: 4px; gap: 8px; flex-wrap: wrap;
     }
     .section-divider.videos-bar { border-left-color: var(--purple); }
-    .three-img-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px;
-    }
-    .three-img-grid img {
-      width: 100%; height: 105px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);
-    }
+    .three-img-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .three-img-grid img { width: 100%; height: 105px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
     .horizontal-swipe-row {
       display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
       padding-bottom: 6px; -webkit-overflow-scrolling: touch;
     }
-    .swipe-card {
-      flex: 0 0 82%; max-width: 320px; scroll-snap-align: start;
-    }
+    .swipe-card { flex: 0 0 84%; max-width: 330px; scroll-snap-align: start; }
 
     .contact-card {
       background: var(--bg-input); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
     .contact-pick-row {
       background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px;
@@ -189,7 +229,7 @@
     }
     .contact-pick-row:hover { border-color: var(--star-gold); }
 
-    .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+    .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin-top: 10px; }
     .video-tile {
       position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; border: 1px solid var(--border);
     }
@@ -206,21 +246,22 @@
     }
     .item-card {
       background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px;
-      scroll-snap-align: start;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
-    .item-card.highlighted { border-color: var(--star-gold); box-shadow: 0 0 14px rgba(255, 209, 102, 0.25); }
+    .item-card.focused-post {
+      border-color: var(--star-gold); box-shadow: 0 0 18px rgba(255, 209, 102, 0.35);
+    }
     .badge-tag { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
     .post-actions {
       display: flex; justify-content: space-between; align-items: center; margin-top: 9px;
-      padding-top: 8px; border-top: 1px solid var(--border); gap: 6px; flex-wrap: wrap;
+      padding-top: 8px; border-top: 1px solid var(--border); gap: 5px; flex-wrap: wrap;
     }
     .act-btn {
       background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main);
-      padding: 5px 9px; border-radius: 8px; font-size: 0.76rem; cursor: pointer; position: relative;
+      padding: 5px 8px; border-radius: 8px; font-size: 0.75rem; cursor: pointer;
     }
-    .notif-badge {
-      background: var(--red); color: #fff; border-radius: 99px; padding: 1px 5px;
-      font-size: 0.66rem; font-weight: 800; margin-left: 3px;
+    .act-btn.wa {
+      background: rgba(37, 211, 102, 0.14); border-color: rgba(37, 211, 102, 0.4); color: #25d366; font-weight: 700;
     }
 
     .fun-tabs { display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; }
@@ -235,14 +276,14 @@
       aspect-ratio: 1; background: var(--bg-input); border: 1px solid var(--star-gold); border-radius: 10px;
       display: flex; align-items: center; justify-content: center; font-size: 1.4rem; cursor: pointer;
     }
-    .movie-grid {
+    .media-cards-row {
       display: flex; gap: 9px; margin-top: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px;
     }
-    .movie-card {
-      flex: 0 0 148px; scroll-snap-align: start;
+    .media-api-card {
+      flex: 0 0 155px; scroll-snap-align: start;
       background: var(--bg-input); border: 1px solid var(--border); border-radius: 11px; overflow: hidden; display: flex; flex-direction: column;
     }
-    .movie-card img { width: 100%; height: 170px; object-fit: cover; background: #0b1120; }
+    .media-api-card img { width: 100%; height: 155px; object-fit: cover; background: #0b1120; }
     .yt-frame { width: 100%; aspect-ratio: 16/9; border: none; border-radius: 10px; margin-top: 8px; background: #000; }
 
     #qrcode-box { background: #fff; padding: 14px; border-radius: 14px; display: inline-block; margin: 10px auto; }
@@ -254,7 +295,7 @@
     .modal.open { display: flex; }
     .modal-box {
       background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 18px; width: 100%; max-width: 420px; max-height: 88dvh; overflow-y: auto;
+      padding: 18px; width: 100%; max-width: 430px; max-height: 88dvh; overflow-y: auto;
     }
 
     nav {
@@ -267,35 +308,32 @@
     }
     .nav-btn.active { color: var(--accent); }
     .heart-btn { background: none; border: none; color: var(--red); font-weight: 700; font-size: 0.78rem; cursor: pointer; }
+
+    .print-catalog-sheet { display: none; }
+    .print-cards-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
+    .print-prod-card {
+      border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px;
+      background: #ffffff; color: #0f172a; break-inside: avoid; page-break-inside: avoid;
+    }
+    .print-prod-card img { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; margin-bottom: 6px; }
+
+    @media print {
+      body { height: auto; overflow: visible; background: #ffffff !important; color: #0f172a !important; }
+      header, nav, main, .modal, .overlay-screen { display: none !important; }
+      #print-catalog-sheet { display: block !important; padding: 16px; background: #ffffff !important; color: #0f172a !important; }
+    }
   </style>
 </head>
 <body>
 
-<div id="toast-banner">
-    <div style="min-width:0; flex:1;">
-      <div style="font-size:0.78rem; font-weight:800; color:var(--star-gold);" id="toast-title">🔔 Notificación</div>
-      <div style="font-size:0.76rem; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="toast-body">---</div>
-    </div>
-    <button id="toast-action-btn" class="chip" style="background:var(--accent); color:#fff; border:none;" onclick="cerrarToast()">Ver</button>
-  </div>
-
   <!-- 1. PANTALLA DE CREACIÓN DE PERFIL Y CONTRASEÑA -->
   <div id="auth-screen" class="overlay-screen">
     <div class="auth-box">
-      <div class="star-logo" style="font-size:1.3rem; margin-bottom:8px; color:var(--star-gold);">
-        <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
-          <path d="M44 12C30.7 12 20 22.7 20 36C20 49.3 30.7 60 44 60C35.2 60 28 51 28 36C28 21 35.2 12 44 12Z" fill="url(#moonAuth)"/>
-          <path d="M43 26L45.2 31.8L51.5 32.2L46.7 36.2L48.2 42.3L43 38.9L37.8 42.3L39.3 36.2L34.5 32.2L40.8 31.8L43 26Z" fill="#FFD166"/>
-          <defs>
-            <linearGradient id="moonAuth" x1="20" y1="12" x2="44" y2="60" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#FFD166"/><stop offset="1" stop-color="#FF7B00"/>
-            </linearGradient>
-          </defs>
-        </svg>
-        <span>Comunicación Star</span>
+      <div class="star-brand" style="font-size:1.3rem; margin-bottom:8px; color:var(--star-gold);">
+        <span>🌙★ Comunicación Star</span>
       </div>
       <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px;">
-        Configura tu perfil protegido con contraseña, foto, teléfono y correo. Tus datos se guardan localmente hasta que decidas borrarlos.
+        Configura tu perfil protegido con contraseña, foto, teléfono y correo. Incluye almacenamiento sin conexión y catálogo descargable en PDF.
       </p>
 
       <div class="avatar-upload">
@@ -352,24 +390,17 @@
     </div>
   </div>
 
-<!-- HEADER -->
+  <!-- HEADER CON LUNA + ESTRELLA CONTADOR DE NOTIFICACIONES -->
   <header>
-    <div class="star-logo" style="font-size:0.95rem; color:var(--star-gold);">
-      <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
-        <path d="M44 12C30.7 12 20 22.7 20 36C20 49.3 30.7 60 44 60C35.2 60 28 51 28 36C28 21 35.2 12 44 12Z" fill="url(#moonHdr)"/>
-        <path d="M43 26L45.2 31.8L51.5 32.2L46.7 36.2L48.2 42.3L43 38.9L37.8 42.3L39.3 36.2L34.5 32.2L40.8 31.8L43 26Z" fill="#FFD166"/>
-        <defs>
-          <linearGradient id="moonHdr" x1="20" y1="12" x2="44" y2="60" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#FFD166"/><stop offset="1" stop-color="#FF7B00"/>
-          </linearGradient>
-        </defs>
-      </svg>
+    <div class="star-brand" style="font-size:0.95rem; color:var(--star-gold);">
+      <button id="moon-notif-btn" class="moon-notif-btn" onclick="abrirNotificaciones()" title="Notificaciones">
+        <span class="moon-crescent"></span>
+        <span class="moon-center-star" id="moon-star-icon">★</span>
+        <span class="moon-center-count" id="notif-count">0</span>
+      </button>
       <span>Comunicación Star</span>
     </div>
     <div style="display:flex; align-items:center; gap:5px;">
-      <button class="act-btn" style="padding:4px 7px; font-size:0.74rem;" onclick="abrirNotificaciones()" title="Centro de Notificaciones">
-        🔔<span class="notif-badge" id="notif-count">0</span>
-      </button>
       <button class="act-btn" style="padding:4px 7px; font-size:0.72rem;" onclick="bloquearSesion()" title="Bloquear sesión">🔒</button>
       <button class="act-btn" style="padding:4px 7px; font-size:0.72rem; color:var(--cyan);" onclick="salirConservandoDatos()" title="Salir conservando datos">🚪</button>
       <button class="heart-btn" onclick="alert('❤️ Gracias por apoyar Comunicación Star')">❤️</button>
@@ -395,7 +426,7 @@
         <button class="act-btn" style="border-color:var(--star-gold); color:var(--star-gold); font-weight:700;" onclick="abrirMiQR()">📲 Mi QR</button>
         <div style="text-align:right;">
           <div class="id-tag" id="ui-id">STAR-000000</div>
-          <div class="status-pill" style="margin-top:2px;"><span class="dot"></span><span id="ui-net-status">Local</span></div>
+          <div class="status-pill" style="margin-top:2px;"><span class="dot"></span><span id="ui-net-status">Conectando...</span></div>
         </div>
       </div>
     </div>
@@ -403,11 +434,11 @@
     <!-- 1. COMUNICACIÓN PRIVADA 1 A 1 -->
     <section id="tab-private" class="view active">
       <div class="connect-bar">
-        <input type="text" id="peer-target" placeholder="ID Nodo destino (o elige contacto/QR)">
+        <input type="text" id="peer-target" placeholder="ID Nodo destino (ej. STAR-1A2B3C)">
         <button class="icon-sq" onclick="abrirSelectorContacto('chat')" title="Elegir contacto guardado">📇</button>
-        <button class="icon-sq" onclick="abrirEscanerQR('chat')" title="Escanear QR de Contacto">📷</button>
-        <button class="btn btn-cyan" style="width:auto; padding:8px 9px;" onclick="conectarNodo1a1()">Enlazar</button>
-        <button class="icon-sq" onclick="llamar1a1(false)" title="Llamada 1 a 1">📞</button>
+        <button class="icon-sq" onclick="abrirEscanerQR('chat')" title="Escanear QR o leer imagen QR">📷</button>
+        <button class="btn btn-cyan" style="width:auto; padding:8px 9px;" onclick="conectarNodo1a1(true)">Enlazar</button>
+        <button class="icon-sq" onclick="llamar1a1(false)" title="Llamada de voz 1 a 1">📞</button>
         <button class="icon-sq" onclick="llamar1a1(true)" title="Videollamada 1 a 1">📹</button>
       </div>
 
@@ -415,49 +446,70 @@
 
       <div class="composer">
         <div class="tools-strip">
-          <button class="chip" onclick="seleccionarArchivo('*/*')">📎 PDF/Word/Excel/ZIP/Drivers</button>
-          <button class="chip" onclick="seleccionarArchivo('audio/*,video/*,image/*')">🎵 MP3/MP4/Foto</button>
+          <button class="chip" id="btn-voice-1a1" onclick="alternarNotaVoz('1a1')">🎙️ Nota de Voz</button>
+          <button class="chip" onclick="seleccionarArchivo('*/*')">📎 Archivo</button>
+          <button class="chip" onclick="seleccionarArchivo('audio/*,video/*,image/*')">🖼️ Foto / MP3 / MP4</button>
           <button class="chip" onclick="abrirGPS()">📍 Ubicación + Ref</button>
           <button class="chip" onclick="enviarNotaPrivada()">📝 Nota</button>
           <button class="chip" style="color:var(--red);" onclick="limpiarChatPrivado()">🗑️ Borrar Chat</button>
         </div>
         <input type="file" id="file-picker" style="display:none" onchange="manejarArchivo(event)">
         <div style="display:flex; gap:7px;">
-          <input type="text" id="msg-text" placeholder="Mensaje privado directo 1 a 1...">
+          <input type="text" id="msg-text" placeholder="Escribe un mensaje privado..." onkeydown="if(event.key==='Enter') enviarPrivado()">
           <button class="btn btn-primary" style="width:auto; padding:0 16px;" onclick="enviarPrivado()">➤</button>
         </div>
       </div>
     </section>
 
-    <!-- 2. SALAS DE REUNIÓN GRUPAL -->
+    <!-- 2. SALA PRIVADA CON CHAT + VIDEOLLAMADA EN GRUPO + IMÁGENES + VOZ -->
     <section id="tab-rooms" class="view">
       <div class="card-box">
-        <h3 style="color:var(--star-gold); font-size:1rem; margin-bottom:5px;">🎙️ Salas de Reunión Estelar</h3>
-        <p style="font-size:0.81rem; color:var(--text-muted); margin-bottom:10px;">
-          Crea una sala grupal o únete con código para audio y video en tiempo real.
+        <h3 style="color:var(--star-gold); font-size:1rem; margin-bottom:5px;">🔐 Sala Privada: Chat, Imágenes, Voz y Videollamada</h3>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:9px;">
+          Crea o entra a una sala privada con código y clave opcional para conversar, enviar imágenes, notas de voz y llamar en grupo.
         </p>
-        <div style="display:flex; gap:7px; margin-bottom:9px;">
-          <input type="text" id="room-code-input" placeholder="Código de sala (ej. SALA-901)">
-          <button class="btn btn-green" style="width:auto;" onclick="unirseSala()">Entrar</button>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:7px; margin-bottom:8px;">
+          <input type="text" id="room-code-input" placeholder="Código de sala (ej. PRIV-707)">
+          <input type="password" id="room-pass-input" placeholder="Clave privada (opcional)">
         </div>
-        <button class="btn btn-primary" onclick="crearSalaNueva()">+ Crear Sala de Reunión</button>
+        <div style="display:flex; gap:7px;">
+          <button class="btn btn-green" onclick="unirseSala()">Entrar a Sala</button>
+          <button class="btn btn-primary" onclick="crearSalaNueva()">+ Crear Sala Privada</button>
+        </div>
 
         <div id="active-room-panel" style="display:none; margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-weight:700; color:var(--green);" id="room-active-label">Sala Activa</span>
-            <button onclick="copiarCodigoSala()" style="background:none; border:none; color:var(--cyan); font-size:0.78rem; cursor:pointer;">Copiar código</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-weight:700; color:var(--green); font-size:0.86rem;" id="room-active-label">Sala Privada Activa</span>
+            <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="room-invite-peer" placeholder="ID invitado STAR-..." style="width:125px; padding:5px 8px; font-size:0.78rem;">
+              <button class="chip" style="color:var(--cyan);" onclick="invitarEnSalaGrupal()">+ Llamar</button>
+              <button class="chip" style="color:var(--star-gold);" onclick="reenlazarSalaPrivada()">🔄 Reenlazar</button>
+              <button onclick="copiarCodigoSala()" style="background:none; border:none; color:var(--star-gold); font-size:0.78rem; cursor:pointer;">Copiar</button>
+            </div>
           </div>
+          <div id="room-relink-status" style="font-size:0.74rem; color:var(--cyan); margin-top:4px;">Estado de sala: Activa</div>
+
           <div class="video-grid" id="room-videos"></div>
-          <div style="display:flex; gap:8px; margin-top:10px; justify-content:center;">
-            <button class="btn btn-cyan" style="width:auto;" onclick="toggleMic()">🎤 Mic</button>
-            <button class="btn btn-cyan" style="width:auto;" onclick="toggleCam()">📷 Cam</button>
-            <button class="btn btn-red" style="width:auto;" onclick="salirSala()">Salir</button>
+
+          <div style="display:flex; gap:7px; margin-top:10px; justify-content:center; flex-wrap:wrap;">
+            <button class="btn btn-cyan" style="width:auto; padding:7px 11px;" onclick="toggleMic()">🎤 Mic</button>
+            <button class="btn btn-cyan" style="width:auto; padding:7px 11px;" onclick="toggleCam()">📷 Cam</button>
+            <button class="btn btn-purple" style="width:auto; padding:7px 11px;" onclick="document.getElementById('room-img-picker').click()">🖼️ Imagen</button>
+            <button class="chip" id="btn-voice-room" onclick="alternarNotaVoz('room')">🎙️ Nota Voz</button>
+            <button class="btn btn-red" style="width:auto; padding:7px 11px;" onclick="salirSala()">Salir</button>
+          </div>
+          <input type="file" id="room-img-picker" accept="image/*" style="display:none" onchange="enviarImagenSalaPrivada(event)">
+
+          <div class="chat-feed" id="room-chat-feed" style="margin-top:10px; max-height:210px; min-height:120px;"></div>
+          <div style="display:flex; gap:7px; margin-top:7px;">
+            <input type="text" id="room-msg-input" placeholder="Escribe en el chat de la sala privada..." onkeydown="if(event.key==='Enter') enviarMensajeSalaPrivada()">
+            <button class="btn btn-primary" style="width:auto; padding:0 15px;" onclick="enviarMensajeSalaPrivada()">➤</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 3. ESPACIO PÚBLICO ORDENADO: MURO (3 IMÁGENES / PENSAMIENTOS) + VIDEOS (PELÍCULAS / CORTOS) -->
+<!-- 3. ESPACIO PÚBLICO: MURO + VIDEOS + REDES EXTERNAS -->
     <section id="tab-public" class="view">
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
@@ -466,6 +518,8 @@
         </div>
         <div class="orbit-strip" id="orbit-list"></div>
       </div>
+
+      <div id="external-node-banner" class="card-box" style="display:none; border-color:var(--cyan);"></div>
 
       <div class="composer">
         <div style="display:flex; gap:7px; margin-bottom:7px; flex-wrap:wrap;">
@@ -476,9 +530,10 @@
             <option value="🎬 Video: Película">🎬 Video: Película</option>
             <option value="📱 Video: Video Corto">📱 Video: Video Corto</option>
           </select>
-          <button class="chip" onclick="document.getElementById('pub-file').click()">+ Media (hasta 3 imgs / video)</button>
+          <button class="chip" onclick="document.getElementById('pub-file').click()">+ Subir Archivo (hasta 3 imgs / video)</button>
           <input type="file" id="pub-file" accept="audio/*,video/*,image/*" multiple style="display:none" onchange="prepararMediaPublico(event)">
         </div>
+        <input type="text" id="pub-media-url" placeholder="O pega enlace directo de imagen (.jpg/.png) o video (.mp4)..." style="margin-bottom:7px; font-size:0.82rem;">
         <div id="pub-media-preview" style="font-size:0.74rem; color:var(--cyan); margin-bottom:6px;"></div>
         <div class="dedicate-row">
           <input type="text" id="pub-dedicate" placeholder="Dedicar / mencionar a: Nombre, ID o contacto">
@@ -489,14 +544,16 @@
         <button class="btn btn-primary" style="margin-top:7px; padding:9px;" onclick="publicarEspacioPublico()">Publicar en Espacio Público</button>
       </div>
 
-<!-- SECCIÓN 1: MURO (FOTOS, IMÁGENES Y PENSAMIENTOS) -->
       <div class="section-divider">
-        <span style="font-size:0.84rem; font-weight:800; color:var(--star-gold);">📰 1. Muro (Fotos, Imágenes y Pensamientos)</span>
-        <span style="font-size:0.72rem; color:var(--text-muted);">Desliza ↕ / ↔</span>
+        <span style="font-size:0.84rem; font-weight:800; color:var(--star-gold);">📰 1. Muro de Contactos y Comunidad</span>
+        <select id="muro-filter" style="width:auto; padding:4px 8px; font-size:0.76rem;" onchange="renderPublico()">
+          <option value="all">🌐 Todo el Muro</option>
+          <option value="contacts">📇 Solo Mis Contactos</option>
+          <option value="mine">⭐ Solo Mis Publicaciones</option>
+        </select>
       </div>
       <div id="public-muro-feed" style="display:flex; flex-direction:column; gap:9px;"></div>
 
-      <!-- SECCIÓN 2: VIDEOS (PELÍCULAS Y VIDEOS CORTOS) -->
       <div class="section-divider videos-bar">
         <span style="font-size:0.84rem; font-weight:800; color:var(--purple);">🎬 2. Videos (Películas y Videos Cortos)</span>
         <span style="font-size:0.72rem; color:var(--text-muted);">Desliza ↔</span>
@@ -504,11 +561,35 @@
       <div id="public-videos-feed" class="horizontal-swipe-row"></div>
     </section>
 
-    <!-- 4. MERCADO ESTELAR -->
+    <!-- 4. MERCADO ESTELAR + CATÁLOGO COMPARTIBLE, EDITABLE, PDF Y TARJETAS -->
     <section id="tab-market" class="view">
+      <div class="card-box" style="border-color:var(--star-gold);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:7px;">
+          <span style="font-weight:800; color:var(--star-gold); font-size:0.9rem;">📚 Catálogo de Ventas Compartible, PDF y Tarjetas</span>
+          <span class="badge-tag" style="background:rgba(255,209,102,0.14); color:var(--star-gold);" id="catalog-count-badge">0 ítems</span>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:7px; margin-bottom:7px;">
+          <input type="text" id="catalog-name-input" placeholder="Nombre del catálogo" value="Catálogo Comunicación Star" oninput="guardarNombreCatalogo()">
+          <select id="catalog-filter-select" onchange="renderMercado()">
+            <option value="ALL">Todas las categorías</option>
+            <option value="Hogar y Utilidad">Hogar y Utilidad</option>
+            <option value="Tecnología y Accesorios">Tecnología y Accesorios</option>
+            <option value="Alimentos y Despensa">Alimentos y Despensa</option>
+            <option value="Servicios Profesionales">Servicios Profesionales</option>
+          </select>
+        </div>
+        <input type="text" id="catalog-search-input" placeholder="🔍 Filtrar catálogo por nombre o descripción..." style="margin-bottom:8px; padding:8px 10px; font-size:0.84rem;" oninput="renderMercado()">
+        <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:6px;">
+          <button class="btn btn-cyan" style="padding:8px 6px; font-size:0.78rem;" onclick="copiarEnlaceCatalogo()">🔗 Enlace</button>
+          <button class="btn btn-wa" style="padding:8px 6px; font-size:0.78rem;" onclick="compartirCatalogoWhatsApp()">💬 WhatsApp</button>
+          <button class="btn btn-primary" style="padding:8px 6px; font-size:0.78rem;" onclick="descargarCatalogoPDF()">📄 Bajar PDF</button>
+          <button class="btn btn-purple" style="padding:8px 6px; font-size:0.78rem;" onclick="imprimirCatalogoTarjetas()">🖨️ Imprimir Tarjetas</button>
+        </div>
+      </div>
+
       <div class="composer">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
-          <span style="font-weight:700; color:var(--green); font-size:0.92rem;">🛍️ Publicar Producto o Servicio</span>
+          <span style="font-weight:700; color:var(--green); font-size:0.92rem;" id="prod-form-title">🛍️ Agregar Producto o Servicio al Catálogo</span>
           <span class="badge-tag" style="background:rgba(0,230,118,0.12); color:var(--green);">Aviso Comercial</span>
         </div>
         <div style="display:grid; grid-template-columns: 2fr 1fr; gap:7px; margin-bottom:7px;">
@@ -522,11 +603,14 @@
             <option value="Alimentos y Despensa">Alimentos y Despensa</option>
             <option value="Servicios Profesionales">Servicios Profesionales</option>
           </select>
-          <button class="chip" onclick="document.getElementById('prod-file').click()">📷 Foto</button>
+          <button type="button" class="chip" onclick="document.getElementById('prod-file').click()">📷 Foto</button>
           <input type="file" id="prod-file" accept="image/*" style="display:none" onchange="prepararMedia(event, 'prod')">
         </div>
         <textarea id="prod-desc" rows="2" placeholder="Descripción, garantía, condiciones de entrega..."></textarea>
-        <button class="btn btn-green" style="margin-top:7px; padding:9px;" onclick="publicarProducto()">Publicar Oferta</button>
+        <div style="display:flex; gap:7px; margin-top:7px;">
+          <button type="button" class="btn btn-green" style="padding:9px;" id="prod-submit-btn" onclick="publicarProducto()">Publicar en Catálogo</button>
+          <button type="button" class="btn btn-red" style="padding:9px; width:auto; display:none;" id="prod-cancel-edit-btn" onclick="cancelarEdicionProducto()">Cancelar</button>
+        </div>
       </div>
       <div id="market-feed" style="display:flex; flex-direction:column; gap:9px; padding-bottom:14px;"></div>
     </section>
@@ -548,6 +632,7 @@
           <button class="chip" onclick="document.getElementById('crea-file').click()">+ Subir Obra</button>
           <input type="file" id="crea-file" accept="audio/*,video/*,image/*" style="display:none" onchange="prepararMedia(event, 'crea')">
         </div>
+        <input type="text" id="crea-media-url" placeholder="O pega enlace directo de audio (.mp3) o video (.mp4)..." style="margin-bottom:7px; font-size:0.82rem;">
         <div class="dedicate-row">
           <input type="text" id="crea-dedicate" placeholder="Dedicar obra a: Nombre, ID o contacto">
           <button type="button" class="icon-sq" style="width:34px; height:34px; font-size:0.88rem;" onclick="abrirSelectorContacto('crea-dedicate')" title="Elegir de contactos">📇</button>
@@ -559,53 +644,87 @@
       <div id="creators-feed" style="display:flex; flex-direction:column; gap:9px; padding-bottom:14px;"></div>
     </section>
 
-<!-- 6. DIRECTORIO LOCAL DE CONTACTOS CON PERFIL PÚBLICO -->
+    <!-- 6. DIRECTORIO LOCAL DE CONTACTOS -->
     <section id="tab-contacts" class="view">
       <div class="composer">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="font-weight:700; color:var(--star-gold); font-size:0.95rem;">📇 Directorio y Perfiles Públicos</span>
-          <button type="button" class="chip" onclick="abrirEscanerQR('contact-form')">📷 Escanear QR</button>
+          <span style="font-weight:700; color:var(--star-gold); font-size:0.95rem;">📇 Contactos Guardados</span>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="chip" onclick="abrirEscanerQR('contact-form')">📷 QR Cámara</button>
+            <button type="button" class="chip" onclick="document.getElementById('qr-img-picker').click()">🖼️ QR Imagen</button>
+          </div>
         </div>
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:7px; margin-bottom:7px;">
-          <input type="text" id="cnt-name" placeholder="Nombre o perfil público">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:7px; margin-bottom:8px;">
+          <input type="text" id="cnt-name" placeholder="Nombre del contacto">
           <input type="text" id="cnt-id" placeholder="ID (ej. STAR-A1B2C3)">
         </div>
-        <input type="text" id="cnt-bio" placeholder="Biografía o nota pública del contacto" style="margin-bottom:8px;">
-        <button class="btn btn-primary" style="padding:9px;" onclick="agregarContacto()">+ Guardar Contacto y Perfil</button>
+        <button class="btn btn-primary" style="padding:9px;" onclick="agregarContacto()">+ Guardar Contacto</button>
       </div>
 
-      <input type="text" id="cnt-search" placeholder="🔍 Buscar contacto por nombre, ID o perfil..." oninput="renderContactos()">
+<input type="text" id="cnt-search" placeholder="🔍 Buscar contacto por nombre o ID..." oninput="renderContactos()">
       <div id="contacts-list" style="display:flex; flex-direction:column; gap:8px; padding-bottom:14px;"></div>
     </section>
 
-    <!-- 7. ENTRETENIMIENTO -->
+    <!-- 7. ENTRETENIMIENTO CON APIS GRATUITAS -->
     <section id="tab-fun" class="view">
       <div class="fun-tabs">
-        <button class="chip active" onclick="switchFunTab('games', this)">🎮 Juegos (3)</button>
-        <button class="chip" onclick="switchFunTab('movies', this)">🎬 Películas / Series</button>
+        <button class="chip active" onclick="switchFunTab('tv', this)">📺 TV / Series (TVMaze)</button>
+        <button class="chip" onclick="switchFunTab('musicvideo', this)">🎵 Clips / Música / Podcasts</button>
         <button class="chip" onclick="switchFunTab('youtube', this)">▶️ YouTube</button>
+        <button class="chip" onclick="switchFunTab('games', this)">🎮 Juegos (3)</button>
         <button class="chip" onclick="switchFunTab('localmedia', this)">🎧 Local MP3/MP4</button>
       </div>
 
-      <div id="fun-games" class="card-box">
+      <div id="fun-tv" class="card-box">
+        <h3 style="color:var(--star-gold); font-size:0.96rem; margin-bottom:6px;">📺 Televisión y Series Gratis (TVMaze API)</h3>
+        <div style="display:flex; gap:7px;">
+          <input type="text" id="tv-query" placeholder="Buscar serie o programa de TV..." value="News">
+          <button class="btn btn-primary" style="width:auto;" onclick="buscarTVGratis()">Buscar TV</button>
+        </div>
+        <div id="tv-results" class="media-cards-row"></div>
+        <div id="tv-detail-box" style="margin-top:8px; font-size:0.8rem; color:var(--text-muted);"></div>
+      </div>
+
+      <div id="fun-musicvideo" class="card-box" style="display:none;">
+        <h3 style="color:var(--cyan); font-size:0.96rem; margin-bottom:6px;">🎵 Videos Musicales, Canciones y Podcasts (iTunes API Gratis)</h3>
+        <div style="display:flex; gap:7px;">
+          <input type="text" id="itunes-query" placeholder="Buscar artista, canción o video..." value="Coldplay">
+          <button class="btn btn-cyan" style="width:auto;" onclick="buscarMediaGratis()">Buscar</button>
+        </div>
+        <div id="itunes-results" class="media-cards-row"></div>
+        <div id="itunes-player-box" style="margin-top:10px;"></div>
+      </div>
+
+      <div id="fun-youtube" class="card-box" style="display:none;">
+        <h3 style="color:var(--red); font-size:0.96rem; margin-bottom:6px;">▶️ Reproductor YouTube Integrado</h3>
+        <div style="display:flex; gap:7px; margin-bottom:8px;">
+          <input type="text" id="yt-url-input" placeholder="Pega URL o ID de YouTube...">
+          <button class="btn btn-primary" style="width:auto;" onclick="cargarVideoYouTube()">Ver</button>
+        </div>
+        <div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:6px;">
+          <button class="chip" onclick="cargarYouTubePorId('jfKfPfyJRdk')">🎵 Lofi Radio 24/7</button>
+          <button class="chip" onclick="cargarYouTubePorId('86YLFOog4GM')">🌍 Tierra en Vivo (NASA)</button>
+        </div>
+        <iframe id="yt-player" class="yt-frame" src="https://www.youtube.com/embed/jfKfPfyJRdk" allowfullscreen></iframe>
+      </div>
+
+      <div id="fun-games" class="card-box" style="display:none;">
         <div style="display:flex; gap:6px; margin-bottom:8px;">
           <button class="chip active" onclick="selectGame('star', this)">★ Atrapa Estrella</button>
           <button class="chip" onclick="selectGame('snake', this)">🐍 Snake Estelar</button>
           <button class="chip" onclick="selectGame('memory', this)">🧠 Memoria</button>
         </div>
-
         <div id="game-box-star">
           <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-            <span style="font-size:0.82rem; color:var(--star-gold);">Toca la estrella antes que escape</span>
+            <span style="font-size:0.82rem; color:var(--star-gold);">Toca la estrella</span>
             <strong id="score-star" style="color:var(--cyan);">Pts: 0</strong>
           </div>
           <canvas id="canvas-star" class="game-canvas"></canvas>
           <button class="btn btn-primary" style="margin-top:8px; padding:8px;" onclick="startStarGame()">▶ Jugar Atrapa Estrella</button>
         </div>
-
         <div id="game-box-snake" style="display:none;">
           <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-            <span style="font-size:0.82rem; color:var(--green);">Recolecta energía cósmica</span>
+            <span style="font-size:0.82rem; color:var(--green);">Recolecta energía</span>
             <strong id="score-snake" style="color:var(--cyan);">Pts: 0</strong>
           </div>
           <canvas id="canvas-snake" class="game-canvas"></canvas>
@@ -615,51 +734,27 @@
             <div></div><button onclick="setSnakeDir(0,1)">▼</button><div></div>
           </div>
         </div>
-
         <div id="game-box-memory" style="display:none;">
           <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-            <span style="font-size:0.82rem; color:var(--purple);">Encuentra los pares estelares</span>
+            <span style="font-size:0.82rem; color:var(--purple);">Pares estelares</span>
             <button class="chip" onclick="initMemoryGame()">Reiniciar</button>
           </div>
           <div id="memory-board" class="memory-grid"></div>
         </div>
       </div>
 
-<div id="fun-movies" class="card-box" style="display:none;">
-        <h3 style="color:var(--star-gold); font-size:0.96rem; margin-bottom:6px;">🎬 Películas y Series (Desliza ↔)</h3>
-        <div style="display:flex; gap:7px;">
-          <input type="text" id="movie-query" placeholder="Buscar película o serie (ej. Batman, Star, Cosmos)..." value="Star">
-          <button class="btn btn-primary" style="width:auto;" onclick="buscarPeliculasAPI()">Buscar</button>
-        </div>
-        <div id="movie-results" class="movie-grid"></div>
-      </div>
-
-      <div id="fun-youtube" class="card-box" style="display:none;">
-        <h3 style="color:var(--red); font-size:0.96rem; margin-bottom:6px;">▶️ Reproductor YouTube Integrado</h3>
-        <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px;">Pega cualquier URL de YouTube o ID de video para reproducirlo aquí mismo.</p>
-        <div style="display:flex; gap:7px; margin-bottom:8px;">
-          <input type="text" id="yt-url-input" placeholder="https://www.youtube.com/watch?v=... o ID">
-          <button class="btn btn-primary" style="width:auto;" onclick="cargarVideoYouTube()">Ver</button>
-        </div>
-        <div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:6px;">
-          <button class="chip" onclick="cargarYouTubePorId('jfKfPfyJRdk')">🎵 Lofi Radio 24/7</button>
-          <button class="chip" onclick="cargarYouTubePorId('86YLFOog4GM')">🌍 Tierra desde el Espacio (NASA)</button>
-        </div>
-        <iframe id="yt-player" class="yt-frame" src="https://www.youtube.com/embed/jfKfPfyJRdk" allowfullscreen></iframe>
-      </div>
-
       <div id="fun-localmedia" class="card-box" style="display:none;">
         <h3 style="color:var(--cyan); font-size:0.96rem; margin-bottom:6px;">🎧 Reproductor Local MP3 / MP4</h3>
-        <button class="btn btn-cyan" onclick="document.getElementById('fun-media-input').click()">📂 Abrir Audio o Video del Teléfono</button>
+        <button class="btn btn-cyan" onclick="document.getElementById('fun-media-input').click()">📂 Abrir Audio o Video del Dispositivo</button>
         <input type="file" id="fun-media-input" accept="audio/*,video/*" style="display:none" onchange="reproducirLocal(event)">
         <div id="fun-player-box" style="margin-top:10px;"></div>
       </div>
     </section>
 
-    <!-- 8. MI PERFIL, QR, CONTRASEÑA, RESPALDO JSON Y BORRADO -->
+    <!-- 8. MI PERFIL, REDIRECCIÓN WEB/REDES, QR, CONTRASEÑA, RESPALDO JSON -->
     <section id="tab-profile" class="view">
       <div class="card-box">
-        <h3 style="color:var(--accent); margin-bottom:10px;">👤 Perfil Público, Respaldo y Seguridad</h3>
+        <h3 style="color:var(--accent); margin-bottom:10px;">👤 Perfil Público, Redes Sociales y Seguridad</h3>
         <div class="avatar-upload">
           <div class="avatar-preview" id="edit-avatar-preview">⭐</div>
           <div style="display:flex; flex-direction:column; gap:6px;">
@@ -680,7 +775,25 @@
           <label>Nueva Contraseña / PIN (dejar vacío para mantener)</label>
           <input type="password" id="edit-pass" placeholder="Nueva contraseña...">
         </div>
-        <button class="btn btn-primary" onclick="guardarCambiosPerfil()">Guardar Perfil y Seguridad</button>
+
+        <div style="border-top:1px solid var(--border); padding-top:10px; margin-top:10px;">
+          <div style="font-weight:800; color:var(--cyan); font-size:0.88rem; margin-bottom:6px;">🌐 Dirección Web de Enlace ↔ Redes Sociales</div>
+          <div class="post-link-box" id="my-star-web-link" style="margin-bottom:8px;"></div>
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <button type="button" class="btn btn-cyan" style="padding:7px;" onclick="copiarMiDireccionStar()">📋 Copiar Mi Dirección Star</button>
+            <button type="button" class="btn btn-wa" style="padding:7px;" onclick="compartirMiDireccionStarWA()">💬 Enviar por WhatsApp</button>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:7px;">
+            <input type="text" id="soc-fb" placeholder="URL o usuario Facebook">
+            <input type="text" id="soc-ig" placeholder="URL o @usuario Instagram">
+            <input type="text" id="soc-x" placeholder="URL o @usuario X / Twitter">
+            <input type="text" id="soc-tt" placeholder="URL o @usuario TikTok">
+          </div>
+          <input type="text" id="soc-web" placeholder="URL Sitio Web / YouTube / Otra página" style="margin-top:7px;">
+          <div id="my-social-links-preview" class="social-bar"></div>
+        </div>
+
+        <button class="btn btn-primary" style="margin-top:10px;" onclick="guardarCambiosPerfil()">Guardar Perfil, Redes y Seguridad</button>
         <div id="node-tech-info" style="margin-top:10px; font-size:0.78rem; color:var(--text-muted); line-height:1.45;"></div>
 
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:12px;">
@@ -689,17 +802,20 @@
         </div>
         <input type="file" id="import-json-file" accept=".json,application/json" style="display:none" onchange="importarRespaldoJSON(event)">
 
+        <button class="btn btn-cyan" style="margin-top:8px;" onclick="limpiarCacheMultimediaSinBorrarPerfil()">🧹 Limpiar Caché Multimedia (Conserva Perfil)</button>
         <button class="btn btn-purple" style="margin-top:8px;" onclick="bloquearSesion()">🔒 Bloquear Sesión</button>
         <button class="btn btn-red" style="margin-top:8px;" onclick="borrarTodosLosDatosManualmente()">🗑️ Borrar Todos los Datos Guardados</button>
       </div>
     </section>
   </main>
 
+<!-- INPUT OCULTO PARA LEER QR DESDE IMAGEN -->
+  <input type="file" id="qr-img-picker" accept="image/*" style="display:none" onchange="leerQRDesdeImagenArchivo(event)">
+
   <!-- MODAL SELECTOR RÁPIDO DE CONTACTO -->
   <div id="pick-contact-modal" class="modal">
     <div class="modal-box">
       <h3 style="color:var(--star-gold); font-size:1rem; margin-bottom:6px;">📇 Seleccionar Contacto Guardado</h3>
-      <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">Toca un contacto para asignarlo al instante.</p>
       <div id="pick-contact-list" style="display:flex; flex-direction:column; gap:7px; max-height:270px; overflow-y:auto;"></div>
       <button class="btn btn-red" style="margin-top:12px;" onclick="cerrarModal('pick-contact-modal')">Cerrar</button>
     </div>
@@ -709,7 +825,7 @@
   <div id="notif-modal" class="modal">
     <div class="modal-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="color:var(--star-gold); font-size:1rem;">🔔 Centro de Notificaciones</h3>
+        <h3 style="color:var(--star-gold); font-size:1rem;">🌙★ Notificaciones</h3>
         <button class="chip" style="color:var(--red);" onclick="limpiarNotificaciones()">Limpiar</button>
       </div>
       <div id="notif-list" style="display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto;"></div>
@@ -717,30 +833,35 @@
     </div>
   </div>
 
-  <!-- MODAL MI TARJETA QR -->
+  <!-- MODAL MI TARJETA QR / QR DE CONTACTO DESCARGABLE + WHATSAPP -->
   <div id="my-qr-modal" class="modal">
     <div class="modal-box" style="text-align:center;">
-      <h3 style="color:var(--star-gold); margin-bottom:4px;">📲 Tarjeta QR de Perfil Público</h3>
-      <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">Escanea este código para guardar perfil público, enlazar o dedicar.</p>
+      <h3 style="color:var(--star-gold); margin-bottom:4px;" id="qr-modal-title">📲 Tarjeta QR de Perfil Público</h3>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">Escanea, descarga o envía este código QR por WhatsApp.</p>
       <div id="qrcode-box"></div>
       <div style="font-family:monospace; font-weight:800; color:var(--cyan); margin-bottom:10px;" id="qr-text-id">STAR-000000</div>
-      <div style="display:flex; gap:8px;">
-        <button class="btn btn-cyan" onclick="copiarEnlaceQR()">Copiar Enlace</button>
-        <button class="btn btn-primary" onclick="cerrarModal('my-qr-modal')">Cerrar</button>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <button class="btn btn-green" onclick="descargarImagenQR()">⬇️ Descargar QR</button>
+        <button class="btn btn-wa" onclick="compartirQRPorWhatsApp()">💬 WhatsApp</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="btn btn-cyan" style="flex:1;" onclick="copiarEnlaceQR()">Copiar Enlace</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="cerrarModal('my-qr-modal')">Cerrar</button>
       </div>
     </div>
   </div>
 
-<!-- MODAL ESCÁNER QR CON CÁMARA -->
+  <!-- MODAL ESCÁNER QR -->
   <div id="scan-qr-modal" class="modal">
     <div class="modal-box" style="text-align:center;">
-      <h3 style="color:var(--cyan); margin-bottom:6px;">📷 Escanear QR de Nodo</h3>
-      <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px;">Apunta la cámara al código QR o pega su código/enlace abajo.</p>
-      <video id="qr-video" autoplay playsinline style="width:100%; height:210px; background:#000; border-radius:12px; object-fit:cover;"></video>
-      <input type="text" id="manual-qr-paste" placeholder="O pega aquí el código/enlace QR..." style="margin-top:8px;">
+      <h3 style="color:var(--cyan); margin-bottom:6px;">📷 Leer QR (Cámara o Imagen)</h3>
+      <video id="qr-video" autoplay playsinline style="width:100%; height:200px; background:#000; border-radius:12px; object-fit:cover;"></video>
+      <canvas id="qr-scan-canvas" style="display:none;"></canvas>
+      <button type="button" class="btn btn-purple" style="margin-top:8px;" onclick="document.getElementById('qr-img-picker').click()">🖼️ Seleccionar Imagen con QR</button>
+      <input type="text" id="manual-qr-paste" placeholder="O pega aquí el código / enlace QR..." style="margin-top:8px;">
       <div style="display:flex; gap:8px; margin-top:10px;">
         <button class="btn btn-red" onclick="cerrarEscanerQR()">Cancelar</button>
-        <button class="btn btn-green" onclick="procesarCodigoQRManual()">Aplicar Código</button>
+        <button class="btn btn-green" onclick="procesarCodigoQRManual()">Aplicar</button>
       </div>
     </div>
   </div>
@@ -762,7 +883,9 @@
   <div id="call-1a1-modal" class="modal">
     <div class="modal-box" style="text-align:center;">
       <h3 id="call-1a1-title" style="color:var(--green); margin-bottom:5px;">Llamada Privada 1 a 1</h3>
-      <video id="remote-video-1a1" autoplay playsinline style="width:100%; height:200px; background:#000; border-radius:12px; object-fit:cover;"></video>
+      <div id="call-1a1-state" style="font-size:0.78rem; color:var(--cyan); margin-bottom:6px;">Conectando audio/video...</div>
+      <video id="remote-video-1a1" autoplay playsinline style="width:100%; height:195px; background:#000; border-radius:12px; object-fit:cover;"></video>
+      <audio id="remote-audio-1a1" autoplay></audio>
       <video id="local-video-1a1" autoplay muted playsinline style="width:85px; height:65px; background:#111; border-radius:8px; position:relative; margin-top:-73px; margin-left:auto; margin-right:8px; border:1px solid var(--star-gold); object-fit:cover;"></video>
       <button class="btn btn-red" style="margin-top:12px;" onclick="colgar1a1()">Finalizar Llamada</button>
     </div>
@@ -776,24 +899,59 @@
     <button class="nav-btn" onclick="cambiarVista('market', this)">🛍️ <span>Mercado</span></button>
     <button class="nav-btn" onclick="cambiarVista('creators', this)">🎬 <span>Creadores</span></button>
     <button class="nav-btn" onclick="cambiarVista('contacts', this)">📇 <span>Contactos</span></button>
-    <button class="nav-btn" onclick="cambiarVista('fun', this)">🎮 <span>Ocio</span></button>
+    <button class="nav-btn" onclick="cambiarVista('fun', this)">📺 <span>TV/Ocio</span></button>
     <button class="nav-btn" onclick="cambiarVista('profile', this)">👤 <span>Perfil</span></button>
   </nav>
 
+  <!-- HOJA LIMPIA PARA IMPRIMIR CATÁLOGO EN TARJETAS -->
+  <section id="print-catalog-sheet" class="print-catalog-sheet">
+    <div id="print-catalog-header" style="border-bottom:2px solid #0f172a; padding-bottom:8px;"></div>
+    <div id="print-catalog-grid" class="print-cards-grid"></div>
+  </section>
+
   <script>
     const STORAGE_KEYS = {
-      node: 'star_v8_node',
-      priv: 'star_v8_priv',
-      pub: 'star_v8_pub',
-      mkt: 'star_v8_mkt',
-      crea: 'star_v8_crea',
-      orbits: 'star_v8_orbits',
-      blocked: 'star_v8_blocked',
-      notifs: 'star_v8_notifs',
-      contacts: 'star_v8_contacts'
+      node: 'star_v14_node',
+      priv: 'star_v14_priv',
+      pub: 'star_v14_pub',
+      mkt: 'star_v14_mkt',
+      crea: 'star_v14_crea',
+      orbits: 'star_v14_orbits',
+      blocked: 'star_v14_blocked',
+      notifs: 'star_v14_notifs',
+      contacts: 'star_v14_contacts',
+      roomChats: 'star_v14_room_chats',
+      catalogName: 'star_v14_catalog_name'
     };
 
-    let myNode = JSON.parse(localStorage.getItem(STORAGE_KEYS.node)) || null;
+    const REACTION_OPTIONS = [
+      { key: 'gracioso', icon: '😂', label: 'Gracioso' },
+      { key: 'amor', icon: '❤️', label: 'Amor' },
+      { key: 'agradecimiento', icon: '🙏', label: 'Agradecimiento' },
+      { key: 'animo', icon: '💪', label: 'Ánimo' },
+      { key: 'megusta', icon: '👍', label: 'Me gusta' },
+      { key: 'nomegusta', icon: '👎', label: 'No me gusta' },
+      { key: 'sorpresa', icon: '😮', label: 'Sorpresa' },
+      { key: 'sorprendido', icon: '😲', label: 'Sorprendido' },
+      { key: 'meduele', icon: '😣', label: 'Me duele' },
+      { key: 'triste', icon: '😢', label: 'Estoy triste' },
+      { key: 'mofa', icon: '😏', label: 'Mofa' },
+      { key: 'fuego', icon: '🔥', label: 'Fuego' },
+      { key: 'aplauso', icon: '👏', label: 'Aplauso' }
+    ];
+
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]
+      }
+    };
+
+let myNode = JSON.parse(localStorage.getItem(STORAGE_KEYS.node)) || null;
     let privateMsgs = JSON.parse(localStorage.getItem(STORAGE_KEYS.priv)) || [];
     let publicPosts = JSON.parse(localStorage.getItem(STORAGE_KEYS.pub)) || [];
     let marketItems = JSON.parse(localStorage.getItem(STORAGE_KEYS.mkt)) || [];
@@ -802,13 +960,20 @@
     let blockedNodes = JSON.parse(localStorage.getItem(STORAGE_KEYS.blocked)) || [];
     let notifications = JSON.parse(localStorage.getItem(STORAGE_KEYS.notifs)) || [];
     let contacts = JSON.parse(localStorage.getItem(STORAGE_KEYS.contacts)) || [];
+    let roomChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.roomChats)) || {};
+    let catalogTitle = localStorage.getItem(STORAGE_KEYS.catalogName) || 'Catálogo Comunicación Star';
 
     let tempAvatarBase64 = null;
     let pendingMedia = { pubList: [], prod: null, crea: null };
-    let peer = null, activeConn = null, activeCall = null, localStream = null, roomStream = null, qrStream = null, currentRoomId = null, gpsCoords = null;
-    let qrTargetField = 'chat';
-    let contactPickTarget = 'chat';
-    let moviesLoaded = false;
+    let editingProductId = null;
+    let peer = null, activeConn = null, activeCall = null, localStream = null, roomStream = null, qrStream = null, qrLoopTimer = null;
+    let currentRoomId = null, currentRoomPass = '', gpsCoords = null;
+    let groupCalls = {}, groupConns = {};
+    let qrTargetField = 'chat', contactPickTarget = 'chat', funInitialized = false;
+    let currentQRPayloadText = '', currentQRFileName = 'QR_Star.png', currentQRLabelText = '';
+    let mediaRecorder = null, audioChunks = [], voiceTargetMode = null;
+    let idbInstance = null;
+    const starBus = new BroadcastChannel('comunicacion_star_bus_v14');
 
     const dict = {
       es: { brand: "Comunicación Star" },
@@ -817,21 +982,164 @@
     };
 
     function setLang(l) {
-      document.querySelectorAll('.star-logo span').forEach(el => {
+      document.querySelectorAll('.star-brand span').forEach(el => {
         if (dict[l]) el.textContent = dict[l].brand;
       });
     }
 
-function persistAll() {
-      localStorage.setItem(STORAGE_KEYS.node, JSON.stringify(myNode));
-      localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
-      localStorage.setItem(STORAGE_KEYS.pub, JSON.stringify(publicPosts));
-      localStorage.setItem(STORAGE_KEYS.mkt, JSON.stringify(marketItems));
-      localStorage.setItem(STORAGE_KEYS.crea, JSON.stringify(creatorPosts));
-      localStorage.setItem(STORAGE_KEYS.orbits, JSON.stringify(orbits));
-      localStorage.setItem(STORAGE_KEYS.blocked, JSON.stringify(blockedNodes));
-      localStorage.setItem(STORAGE_KEYS.notifs, JSON.stringify(notifications));
-      localStorage.setItem(STORAGE_KEYS.contacts, JSON.stringify(contacts));
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function normalizarUrlSocial(raw, platform) {
+      const val = String(raw || '').trim();
+      if (!val) return '';
+      if (/^https?:\/\//i.test(val)) return val;
+      const cleanUser = val.replace(/^@+/, '');
+      if (platform === 'ig') return `https://instagram.com/${cleanUser}`;
+      if (platform === 'x') return `https://x.com/${cleanUser}`;
+      if (platform === 'tt') return `https://www.tiktok.com/@${cleanUser}`;
+      if (platform === 'fb') return `https://facebook.com/${cleanUser}`;
+      return `https://${cleanUser}`;
+    }
+
+    /* INDEXEDDB PARA MULTIMEDIA PESADA SIN EXPIRAR */
+    function openStarIDB() {
+      return new Promise((resolve) => {
+        if (!('indexedDB' in window)) return resolve(null);
+        const req = indexedDB.open('ComunicacionStarDB_v14', 1);
+        req.onupgradeneeded = ev => {
+          const db = ev.target.result;
+          if (!db.objectStoreNames.contains('media')) db.createObjectStore('media');
+        };
+        req.onsuccess = ev => { idbInstance = ev.target.result; resolve(idbInstance); };
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async function saveMediaToIDB(blobOrDataUrl) {
+      const db = idbInstance || await openStarIDB();
+      const key = `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('media', 'readwrite');
+          tx.objectStore('media').put(blobOrDataUrl, key);
+          tx.oncomplete = () => resolve(key);
+          tx.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    async function loadMediaFromIDB(key) {
+      if (!key) return null;
+      const db = idbInstance || await openStarIDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('media', 'readonly');
+          const req = tx.objectStore('media').get(key);
+          req.onsuccess = () => {
+            const val = req.result;
+            if (!val) return resolve(null);
+            if (val instanceof Blob) return resolve(URL.createObjectURL(val));
+            return resolve(val);
+          };
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    async function limpiarCacheMultimediaSinBorrarPerfil() {
+      if (!confirm("¿Limpiar la caché multimedia de IndexedDB y del navegador? Tu perfil, contraseña, contactos y catálogo se conservan.")) return;
+      try {
+        const db = idbInstance || await openStarIDB();
+        if (db && db.objectStoreNames.contains('media')) {
+          await new Promise((resolve) => {
+            const tx = db.transaction('media', 'readwrite');
+            tx.objectStore('media').clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          });
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        actualizarResumenAlmacenamiento();
+        alert("✅ Caché multimedia limpiada sin borrar tu perfil.");
+      } catch (e) {
+        alert("No se pudo limpiar toda la caché, pero tus datos principales siguen intactos.");
+      }
+    }
+
+    async function actualizarResumenAlmacenamiento() {
+      const infoEl = document.getElementById('node-tech-info');
+      if (!infoEl || !myNode) return;
+      let idbCount = 0;
+      try {
+        const db = idbInstance || await openStarIDB();
+        if (db && db.objectStoreNames.contains('media')) {
+          idbCount = await new Promise((resolve) => {
+            const tx = db.transaction('media', 'readonly');
+            const req = tx.objectStore('media').count();
+            req.onsuccess = () => resolve(req.result || 0);
+            req.onerror = () => resolve(0);
+          });
+        }
+      } catch (e) {}
+      infoEl.innerHTML = `<strong>ID:</strong> ${escapeHtml(myNode.id)} • <strong>Tel:</strong> ${escapeHtml(myNode.phone)} • <strong>Correo:</strong> ${escapeHtml(myNode.email)}<br><strong>Almacenamiento local:</strong> ${marketItems.length} productos • ${publicPosts.length} muros • ${idbCount} archivos en caché IDB`;
+    }
+
+/* SERVICE WORKER EN MEMORIA PARA MODO OFFLINE */
+    function registrarServiceWorkerOffline() {
+      if (!('serviceWorker' in navigator)) return;
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+      const swCode = `
+        const CACHE_NAME = 'comunicacion-star-offline-v14';
+        self.addEventListener('install', e => {
+          e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll([self.registration.scope])).catch(() => {}));
+          self.skipWaiting();
+        });
+        self.addEventListener('activate', e => {
+          e.waitUntil(self.clients.claim());
+        });
+        self.addEventListener('fetch', e => {
+          if (e.request.method !== 'GET') return;
+          e.respondWith(
+            fetch(e.request).then(resp => {
+              const copy = resp.clone();
+              caches.open(CACHE_NAME).then(c => c.put(e.request, copy)).catch(() => {});
+              return resp;
+            }).catch(() => caches.match(e.request).then(r => r || caches.match(self.registration.scope)))
+          );
+        });
+      `;
+      const blob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(blob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
+    }
+
+    function persistAll() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.node, JSON.stringify(myNode));
+        localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
+        localStorage.setItem(STORAGE_KEYS.pub, JSON.stringify(publicPosts));
+        localStorage.setItem(STORAGE_KEYS.mkt, JSON.stringify(marketItems));
+        localStorage.setItem(STORAGE_KEYS.crea, JSON.stringify(creatorPosts));
+        localStorage.setItem(STORAGE_KEYS.orbits, JSON.stringify(orbits));
+        localStorage.setItem(STORAGE_KEYS.blocked, JSON.stringify(blockedNodes));
+        localStorage.setItem(STORAGE_KEYS.notifs, JSON.stringify(notifications));
+        localStorage.setItem(STORAGE_KEYS.contacts, JSON.stringify(contacts));
+        localStorage.setItem(STORAGE_KEYS.roomChats, JSON.stringify(roomChats));
+        localStorage.setItem(STORAGE_KEYS.catalogName, catalogTitle);
+      } catch (e) {
+        alert("Espacio de localStorage lleno: los archivos nuevos se guardan en IndexedDB.");
+      }
     }
 
     async function hashPass(str) {
@@ -839,78 +1147,629 @@ function persistAll() {
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    /* DIRECTORIO LOCAL DE CONTACTOS CON PERFIL PÚBLICO */
-    function agregarContacto(prefillName = '', prefillId = '', prefillBio = '', prefillAvatar = null) {
+    function fileToCompressedDataUrl(file, maxW = 720, quality = 0.72) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          if (!file.type.startsWith('image/')) return resolve(ev.target.result);
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve(ev.target.result);
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /* DIRECCIÓN WEB STAR ↔ REDES SOCIALES (FACEBOOK, INSTAGRAM, X, TIKTOK, WEB) */
+    function construirDireccionStarPropia() {
+      const id = myNode ? myNode.id : 'STAR-000000';
+      return `${window.location.origin}${window.location.pathname}?node=${encodeURIComponent(id)}&view=public`;
+    }
+
+    function copiarMiDireccionStar() {
+      const link = construirDireccionStarPropia();
+      navigator.clipboard?.writeText(link);
+      alert(`Dirección de Comunicación Star copiada:\n${link}`);
+    }
+
+    function compartirMiDireccionStarWA() {
+      const link = construirDireccionStarPropia();
+      const lines = [
+        `🌙★ Mi dirección en Comunicación Star: ${myNode?.alias || 'Nodo'} (${myNode?.id || ''})`,
+        link
+      ].join('\n');
+      compartirPorWhatsApp(lines);
+    }
+
+    function renderRedesSocialesPerfil() {
+      const box = document.getElementById('my-social-links-preview');
+      if (!box || !myNode) return;
+      const s = myNode.socials || {};
+      const entries = [
+        { label: '📘 Facebook', url: s.fb },
+        { label: '📸 Instagram', url: s.ig },
+        { label: '𝕏 X', url: s.x },
+        { label: '🎵 TikTok', url: s.tt },
+        { label: '🌐 Sitio / Enlace', url: s.web }
+      ].filter(x => x.url && /^https?:\/\//i.test(x.url.trim()));
+
+      box.innerHTML = entries.length
+        ? entries.map(e => `<a class="social-pill" href="${escapeHtml(e.url.trim())}" target="_blank" rel="noopener noreferrer">${e.label} ↗</a>`).join('')
+        : `<span style="font-size:0.74rem; color:var(--text-muted);">Agrega tus enlaces o usuarios de Facebook, Instagram, X, TikTok o web para redirigir desde Comunicación Star.</span>`;
+    }
+
+    /* COMPARTIR EN OTRAS PLATAFORMAS */
+    function compartirPorWhatsApp(textoMensaje) {
+      window.open(`https://wa.me/?text=${encodeURIComponent(textoMensaje)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    function compartirEnPlataforma(red, texto, url) {
+      const u = encodeURIComponent(url || window.location.href);
+      const t = encodeURIComponent(texto || 'Comunicación Star');
+      if (red === 'fb') {
+        window.open(`https://www.facebook.com/sharer/sharer.php?u=${u}&quote=${t}`, '_blank', 'noopener,noreferrer');
+      } else if (red === 'x') {
+        window.open(`https://twitter.com/intent/tweet?text=${t}&url=${u}`, '_blank', 'noopener,noreferrer');
+      } else if (red === 'tg') {
+        window.open(`https://t.me/share/url?url=${u}&text=${t}`, '_blank', 'noopener,noreferrer');
+      } else if (navigator.share) {
+        navigator.share({ title: 'Comunicación Star', text: texto, url }).catch(() => {});
+      } else {
+        navigator.clipboard?.writeText(`${texto}\n${url}`);
+        alert("Texto y enlace copiados para pegar en Instagram, TikTok u otra red.");
+      }
+    }
+
+    function compartirPublicacionPorWhatsApp(id) {
+      const p = publicPosts.find(x => x.id === id);
+      if (!p) return;
+      const lines = [
+        `🌙★ ${p.type} en Comunicación Star`,
+        `Autor: ${p.author} (${p.authorId})`,
+        p.dedicateTo ? `Para: ${p.dedicateTo}` : '',
+        p.text || '',
+        p.postUrl
+      ].filter(Boolean).join('\n');
+      compartirPorWhatsApp(lines);
+    }
+
+    function compartirProductoPorWhatsApp(id) {
+      const m = marketItems.find(x => x.id === id);
+      if (!m) return;
+      const appUrl = `${window.location.origin}${window.location.pathname}?node=${encodeURIComponent(m.sellerId)}&view=market`;
+      const lines = [
+        `🛍️ ${catalogTitle} — ${m.title}`,
+        `Precio: ${m.price} | Categoría: ${m.cat}`,
+        m.desc || '',
+        `Vendedor: ${m.seller} (${m.sellerId})`,
+        appUrl
+      ].filter(Boolean).join('\n');
+      compartirPorWhatsApp(lines);
+    }
+
+    function compartirCreadorPorWhatsApp(id) {
+      const c = creatorPosts.find(x => x.id === id);
+      if (!c) return;
+      const lines = [
+        `🎬 ${c.format} — ${c.title}`,
+        `Creador: ${c.creator} (${c.creatorId})`,
+        c.dedicateTo ? `Dedicado a: ${c.dedicateTo}` : '',
+        c.desc || '',
+        c.postUrl
+      ].filter(Boolean).join('\n');
+      compartirPorWhatsApp(lines);
+    }
+
+    function compartirQRPorWhatsApp() {
+      const lines = [
+        `🌙★ Tarjeta QR Comunicación Star`,
+        currentQRLabelText || (myNode ? `${myNode.alias} • ${myNode.id}` : 'Nodo Star'),
+        currentQRPayloadText
+      ].filter(Boolean).join('\n');
+      compartirPorWhatsApp(lines);
+    }
+
+    /* CATÁLOGO COMPARTIBLE, EDITABLE, PDF CON FOTOS Y TARJETAS */
+    function guardarNombreCatalogo() {
+      catalogTitle = document.getElementById('catalog-name-input').value.trim() || 'Catálogo Comunicación Star';
+      localStorage.setItem(STORAGE_KEYS.catalogName, catalogTitle);
+    }
+
+    function obtenerItemsCatalogoFiltrados() {
+      const cat = document.getElementById('catalog-filter-select')?.value || 'ALL';
+      const q = (document.getElementById('catalog-search-input')?.value || '').trim().toLowerCase();
+      return marketItems.filter(m => {
+        if (blockedNodes.includes(m.sellerId)) return false;
+        if (cat !== 'ALL' && m.cat !== cat) return false;
+        if (q) {
+          const hay = `${m.title || ''} ${m.desc || ''} ${m.price || ''} ${m.cat || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+function construirEnlaceCatalogo() {
+      const cat = document.getElementById('catalog-filter-select')?.value || 'ALL';
+      return `${window.location.origin}${window.location.pathname}?node=${encodeURIComponent(myNode?.id || 'STAR-000000')}&view=market&cat=${encodeURIComponent(cat)}`;
+    }
+
+    function copiarEnlaceCatalogo() {
+      const link = construirEnlaceCatalogo();
+      navigator.clipboard?.writeText(link);
+      alert(`Dirección del catálogo copiada:\n${link}`);
+    }
+
+    function compartirCatalogoWhatsApp() {
+      const items = obtenerItemsCatalogoFiltrados();
+      const link = construirEnlaceCatalogo();
+      const preview = items.slice(0, 8).map((it, idx) => `${idx + 1}. ${it.title} — ${it.price}`).join('\n');
+      const msg = [
+        `🛍️ ${catalogTitle}`,
+        preview || 'Consulta el catálogo disponible:',
+        `Ver catálogo: ${link}`
+      ].join('\n');
+      compartirPorWhatsApp(msg);
+    }
+
+    function escapePdfText(str) {
+      return String(str || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\x20-\x7E]/g, ' ')
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)');
+    }
+
+    function dataUrlBase64ToUint8Array(dataUrl) {
+      const parts = String(dataUrl || '').split(',');
+      if (parts.length < 2) return null;
+      const binStr = atob(parts[1]);
+      const len = binStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+      return bytes;
+    }
+
+    async function extraerFotoJpegParaPDF(item) {
+      if (!item || !item.media) return null;
+      let src = '';
+      if (item.media.mediaKey) src = (await loadMediaFromIDB(item.media.mediaKey)) || '';
+      if (!src && item.media.url) src = item.media.url;
+      if (!src) return null;
+
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const maxW = 180;
+            const maxH = 120;
+            const ratio = Math.min(maxW / (img.width || 180), maxH / (img.height || 120), 1);
+            const w = Math.max(20, Math.round((img.width || 180) * ratio));
+            const h = Math.max(20, Math.round((img.height || 120) * ratio));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const jpegBytes = dataUrlBase64ToUint8Array(canvas.toDataURL('image/jpeg', 0.82));
+            if (!jpegBytes) return resolve(null);
+            resolve({ bytes: jpegBytes, width: w, height: h });
+          } catch (err) {
+            resolve(null);
+          }
+        };
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    function concatUint8Arrays(arrays) {
+      const total = arrays.reduce((acc, a) => acc + a.length, 0);
+      const out = new Uint8Array(total);
+      let offset = 0;
+      for (const a of arrays) {
+        out.set(a, offset);
+        offset += a.length;
+      }
+      return out;
+    }
+
+    async function descargarCatalogoPDF() {
+      const items = obtenerItemsCatalogoFiltrados();
+      if (!items.length) return alert("No hay productos o servicios en el catálogo para exportar a PDF.");
+
+      const preparedItems = [];
+      for (const it of items) {
+        const photo = await extraerFotoJpegParaPDF(it);
+        preparedItems.push({ item: it, photo });
+      }
+
+      const pagesStreams = [];
+      const pageImages = [];
+      let currentOps = [];
+      let currentImgs = [];
+      let y = 708;
+      let imgCounter = 1;
+
+      const startNewPage = () => {
+        if (currentOps.length > 0) {
+          pagesStreams.push(currentOps.join('\n'));
+          pageImages.push(currentImgs);
+        }
+        currentOps = [
+          'BT /F1 15 Tf 40 755 Td (' + escapePdfText(catalogTitle.toUpperCase()) + ') Tj ET',
+          'BT /F1 9 Tf 40 738 Td (' + escapePdfText(`Vendedor: ${myNode?.alias || 'Nodo'} (${myNode?.id || ''}) - Fecha: ${new Date().toLocaleDateString()}`) + ') Tj ET',
+          '0.75 w 40 728 m 572 728 l S'
+        ];
+        currentImgs = [];
+        y = 708;
+      };
+
+      startNewPage();
+
+      for (const entry of preparedItems) {
+        const { item, photo } = entry;
+        const blockHeight = photo ? Math.max(96, photo.height + 20) : 56;
+        if (y - blockHeight < 50) startNewPage();
+
+        const textX = photo ? (44 + photo.width + 14) : 44;
+        const imgAlias = `Im${imgCounter++}`;
+
+        if (photo) {
+          const imgY = y - photo.height;
+          currentOps.push('q');
+          currentOps.push(`${photo.width} 0 0 ${photo.height} 44 ${imgY} cm`);
+          currentOps.push(`/${imgAlias} Do`);
+          currentOps.push('Q');
+          currentImgs.push({ alias: imgAlias, photo });
+        }
+
+        currentOps.push(`BT /F1 11 Tf ${textX} ${y - 10} Td (${escapePdfText(`${item.title}  |  ${item.price}`)}) Tj ET`);
+        currentOps.push(`BT /F1 9 Tf ${textX} ${y - 25} Td (${escapePdfText(`Categoria: ${item.cat}`)}) Tj ET`);
+        if (item.desc) {
+          const desc1 = escapePdfText(item.desc.slice(0, 66));
+          const desc2 = item.desc.length > 66 ? escapePdfText(item.desc.slice(66, 132)) : '';
+          currentOps.push(`BT /F1 9 Tf ${textX} ${y - 40} Td (${desc1}) Tj ET`);
+          if (desc2) currentOps.push(`BT /F1 9 Tf ${textX} ${y - 53} Td (${desc2}) Tj ET`);
+        }
+
+        y -= blockHeight;
+        currentOps.push(`0.25 w 40 ${y + 6} m 572 ${y + 6} l S`);
+        y -= 10;
+      }
+
+      if (currentOps.length > 0) {
+        pagesStreams.push(currentOps.join('\n'));
+        pageImages.push(currentImgs);
+      }
+
+      const encoder = new TextEncoder();
+      const objects = [];
+      let nextObjId = 1;
+
+      const catalogObjId = nextObjId++;
+      const pagesObjId = nextObjId++;
+      const fontObjId = nextObjId++;
+      const pageEntries = [];
+
+      for (let p = 0; p < pagesStreams.length; p++) {
+        const imgObjDefs = [];
+        for (const imgRef of pageImages[p]) {
+          const imgObjId = nextObjId++;
+          const headerStr = `<< /Type /XObject /Subtype /Image /Width ${imgRef.photo.width} /Height ${imgRef.photo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgRef.photo.bytes.length} >>\nstream\n`;
+          objects.push({
+            id: imgObjId,
+            bytes: concatUint8Arrays([encoder.encode(`${imgObjId} 0 obj ${headerStr}`), imgRef.photo.bytes, encoder.encode(`\nendstream endobj\n`)])
+          });
+          imgObjDefs.push(`/${imgRef.alias} ${imgObjId} 0 R`);
+        }
+
+        const contentBytes = encoder.encode(pagesStreams[p]);
+        const contentObjId = nextObjId++;
+        objects.push({
+          id: contentObjId,
+          bytes: concatUint8Arrays([encoder.encode(`${contentObjId} 0 obj << /Length ${contentBytes.length} >>\nstream\n`), contentBytes, encoder.encode(`\nendstream endobj\n`)])
+        });
+
+        const pageObjId = nextObjId++;
+        const xObjDict = imgObjDefs.length ? `/XObject << ${imgObjDefs.join(' ')} >>` : '';
+        objects.push({
+          id: pageObjId,
+          bytes: encoder.encode(`${pageObjId} 0 obj << /Type /Page /Parent ${pagesObjId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontObjId} 0 R >> ${xObjDict} >> /Contents ${contentObjId} 0 R >> endobj\n`)
+        });
+        pageEntries.push(`${pageObjId} 0 R`);
+      }
+
+objects.unshift({ id: fontObjId, bytes: encoder.encode(`${fontObjId} 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n`) });
+      objects.unshift({ id: pagesObjId, bytes: encoder.encode(`${pagesObjId} 0 obj << /Type /Pages /Kids [${pageEntries.join(' ')}] /Count ${pageEntries.length} >> endobj\n`) });
+      objects.unshift({ id: catalogObjId, bytes: encoder.encode(`${catalogObjId} 0 obj << /Type /Catalog /Pages ${pagesObjId} 0 R >> endobj\n`) });
+      objects.sort((a, b) => a.id - b.id);
+
+      const headerBytes = encoder.encode('%PDF-1.4\n');
+      const chunks = [headerBytes];
+      const offsets = new Map();
+      let currentOffset = headerBytes.length;
+
+      for (const obj of objects) {
+        offsets.set(obj.id, currentOffset);
+        chunks.push(obj.bytes);
+        currentOffset += obj.bytes.length;
+      }
+
+      const maxObjId = Math.max(...objects.map(o => o.id));
+      let xref = `xref\n0 ${maxObjId + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i <= maxObjId; i++) {
+        const off = offsets.get(i);
+        xref += typeof off === 'number' ? `${String(off).padStart(10, '0')} 00000 n \n` : `0000000000 65535 f \n`;
+      }
+      xref += `trailer << /Size ${maxObjId + 1} /Root ${catalogObjId} 0 R >>\nstartxref\n${currentOffset}\n%%EOF`;
+      chunks.push(encoder.encode(xref));
+
+      const pdfBlob = new Blob([concatUint8Arrays(chunks)], { type: 'application/pdf' });
+      const url = URL.createObjectURL(pdfBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${catalogTitle.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Con_Fotos.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    async function imprimirCatalogoTarjetas() {
+      const items = obtenerItemsCatalogoFiltrados();
+      if (!items.length) return alert("No hay productos o servicios en el catálogo para imprimir.");
+
+      const headerBox = document.getElementById('print-catalog-header');
+      const gridBox = document.getElementById('print-catalog-grid');
+      if (!headerBox || !gridBox) return;
+
+      headerBox.innerHTML = `
+        <h2 style="font-size:1.25rem; margin-bottom:3px;">${escapeHtml(catalogTitle)}</h2>
+        <div style="font-size:0.82rem; color:#334155;">
+          Vendedor: <strong>${escapeHtml(myNode?.alias || 'Nodo')}</strong> (${escapeHtml(myNode?.id || '')}) • Fecha: ${new Date().toLocaleDateString()} • Total: ${items.length}
+        </div>
+      `;
+
+      const cardsHtml = [];
+      for (const it of items) {
+        let imgSrc = '';
+        if (it.media && it.media.type && it.media.type.startsWith('image/')) {
+          imgSrc = (it.media.mediaKey ? await loadMediaFromIDB(it.media.mediaKey) : '') || it.media.url || '';
+        }
+        cardsHtml.push(`
+          <article class="print-prod-card">
+            ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(it.title)}">` : ''}
+            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:6px;">
+              <strong style="font-size:0.95rem;">${escapeHtml(it.title)}</strong>
+              <span style="font-weight:800; color:#b45309; font-size:0.92rem;">${escapeHtml(it.price)}</span>
+            </div>
+            <div style="font-size:0.74rem; color:#475569; margin:3px 0 5px;">${escapeHtml(it.cat)}</div>
+            ${it.desc ? `<p style="font-size:0.8rem; line-height:1.35; color:#1e293b;">${escapeHtml(it.desc)}</p>` : ''}
+            <div style="font-size:0.7rem; color:#64748b; margin-top:6px;">${escapeHtml(it.seller || myNode?.alias || '')} (${escapeHtml(it.sellerId || myNode?.id || '')})</div>
+          </article>
+        `);
+      }
+
+      gridBox.innerHTML = cardsHtml.join('');
+      setTimeout(() => window.print(), 150);
+    }
+
+    /* NOTA DE VOZ EN CHAT 1 A 1 Y SALA PRIVADA */
+    async function alternarNotaVoz(mode) {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        voiceTargetMode = mode;
+        mediaRecorder = new MediaRecorder(stream);
+        const btn = document.getElementById(mode === '1a1' ? 'btn-voice-1a1' : 'btn-voice-room');
+        if (btn) btn.textContent = '⏹️ Detener Voz';
+
+        mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) audioChunks.push(ev.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          if (btn) btn.textContent = mode === '1a1' ? '🎙️ Nota de Voz' : '🎙️ Nota Voz';
+          const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const mediaKey = await saveMediaToIDB(audioBlob);
+          const tempUrl = URL.createObjectURL(audioBlob);
+
+          if (voiceTargetMode === '1a1') {
+            const html = `<div class="attachment-box">🎙️ <strong>Nota de Voz</strong></div><audio controls src="${tempUrl}" data-idb="${mediaKey || ''}" style="width:100%; margin-top:5px;"></audio>`;
+            enviarPrivado(html, 'Nota de voz');
+          } else if (voiceTargetMode === 'room' && currentRoomId) {
+            const item = {
+              id: Date.now() + Math.floor(Math.random() * 100),
+              sender: myNode.alias, senderId: myNode.id,
+              text: '🎙️ Nota de voz', audioUrl: tempUrl, mediaKey: mediaKey || '',
+              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              reactions: {}
+            };
+            registrarMensajeSala(item);
+            starBus.postMessage({ kind: 'ROOM_CHAT', roomId: currentRoomId, roomPass: currentRoomPass, item });
+          }
+          voiceTargetMode = null;
+        };
+        mediaRecorder.start();
+      } catch (e) {
+        alert("No se pudo iniciar el micrófono para grabar nota de voz.");
+      }
+    }
+
+    /* BLOQUEO DE NODO */
+    function bloquearNodoPorId(targetId) {
+      if (!targetId || targetId === myNode?.id) return;
+      if (!confirm(`¿Bloquear y ocultar contenido de ${targetId}?`)) return;
+      if (!blockedNodes.includes(targetId)) {
+        blockedNodes.push(targetId);
+        localStorage.setItem(STORAGE_KEYS.blocked, JSON.stringify(blockedNodes));
+      }
+      renderPublico(); renderMercado(); renderCreadores(); renderContactos();
+    }
+
+    /* ENVIAR PUBLICACIÓN A SALA PRIVADA */
+    function enviarPublicacionASalaPrivada(sourceType, itemId) {
+      if (!currentRoomId) return alert("Primero crea o entra a una Sala Privada en la pestaña 'Reunión'.");
+      let item = null, label = '', bodyText = '', imgUrl = '';
+
+      if (sourceType === 'pub') {
+        item = publicPosts.find(x => String(x.id) === String(itemId));
+        if (!item) return;
+        label = `📰 Compartido del Muro (${item.author}):`;
+        bodyText = `${item.text || item.type} — ${item.postUrl}`;
+        const firstImg = (item.mediaList || []).find(m => m.type.startsWith('image/'));
+        if (firstImg) imgUrl = firstImg.url;
+      } else if (sourceType === 'crea') {
+        item = creatorPosts.find(x => String(x.id) === String(itemId));
+        if (!item) return;
+        label = `🎬 Obra de Creador (${item.creator}):`;
+        bodyText = `${item.title} — ${item.postUrl}`;
+        if (item.media && item.media.type.startsWith('image/')) imgUrl = item.media.url;
+      }
+
+      const roomMsg = {
+        id: Date.now() + Math.floor(Math.random() * 100),
+        sender: myNode.alias, senderId: myNode.id,
+        text: `${label} ${bodyText}`, imgUrl,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        reactions: {}
+      };
+      registrarMensajeSala(roomMsg);
+      starBus.postMessage({ kind: 'ROOM_CHAT', roomId: currentRoomId, roomPass: currentRoomPass, item: roomMsg });
+      Object.values(groupConns).forEach(c => {
+        if (c && c.open) c.send({ type: 'ROOM_CHAT', roomId: currentRoomId, roomPass: currentRoomPass, item: roomMsg });
+      });
+
+      const roomBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Reunión'));
+      cambiarVista('rooms', roomBtn);
+    }
+
+/* REACCIONES */
+    function renderReactionsHtml(reactionsObj, onClickFnName, itemId) {
+      const counts = reactionsObj || {};
+      const myKey = myNode ? myNode.id : 'local';
+      return `<div class="reactions-bar">` + REACTION_OPTIONS.map(r => {
+        const users = counts[r.key] || [];
+        const active = users.includes(myKey) ? 'active' : '';
+        const countLabel = users.length > 0 ? users.length : '';
+        return `<button type="button" class="react-chip ${active}" title="${r.label}" onclick="${onClickFnName}('${itemId}', '${r.key}')">${r.icon} ${countLabel}</button>`;
+      }).join('') + `</div>`;
+    }
+
+    function toggleReactionInMap(reactionsObj, rKey) {
+      const map = reactionsObj || {};
+      const actor = myNode ? myNode.id : 'local';
+      const list = map[rKey] || [];
+      map[rKey] = list.includes(actor) ? list.filter(x => x !== actor) : [...list, actor];
+      return map;
+    }
+
+    function reactPrivateMsg(id, rKey) {
+      const m = privateMsgs.find(x => String(x.id) === String(id));
+      if (!m) return;
+      m.reactions = toggleReactionInMap(m.reactions, rKey);
+      localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
+      renderPrivado();
+    }
+
+    function reactRoomMsg(id, rKey) {
+      if (!currentRoomId || !roomChats[currentRoomId]) return;
+      const m = roomChats[currentRoomId].find(x => String(x.id) === String(id));
+      if (!m) return;
+      m.reactions = toggleReactionInMap(m.reactions, rKey);
+      localStorage.setItem(STORAGE_KEYS.roomChats, JSON.stringify(roomChats));
+      renderSalaChat();
+    }
+
+    function reactPublicPost(id, rKey) {
+      const p = publicPosts.find(x => String(x.id) === String(id));
+      if (!p) return;
+      p.reactions = toggleReactionInMap(p.reactions, rKey);
+      localStorage.setItem(STORAGE_KEYS.pub, JSON.stringify(publicPosts));
+      renderPublico();
+    }
+
+    function reactCreatorPost(id, rKey) {
+      const c = creatorPosts.find(x => String(x.id) === String(id));
+      if (!c) return;
+      c.reactions = toggleReactionInMap(c.reactions, rKey);
+      localStorage.setItem(STORAGE_KEYS.crea, JSON.stringify(creatorPosts));
+      renderCreadores();
+    }
+
+    /* CONTACTOS */
+    function agregarContacto(prefillName = '', prefillId = '') {
       const name = (prefillName || document.getElementById('cnt-name').value).trim();
       const rawId = (prefillId || document.getElementById('cnt-id').value).trim().toUpperCase();
-      const bio = (prefillBio || document.getElementById('cnt-bio').value).trim() || 'Perfil público verificado en red Star';
-      if (!name || !rawId) return alert("Ingresa nombre/perfil público y código/ID del contacto.");
-
-      const existingIdx = contacts.findIndex(c => c.id === rawId);
-      const record = { id: rawId, name, bio, avatar: prefillAvatar || (existingIdx >= 0 ? contacts[existingIdx].avatar : null) };
-      if (existingIdx >= 0) contacts[existingIdx] = record;
-      else contacts.unshift(record);
-
+      if (!name || !rawId) return alert("Ingresa el nombre y el ID del contacto.");
+      const idx = contacts.findIndex(c => c.id === rawId);
+      const item = { id: rawId, name };
+      if (idx >= 0) contacts[idx] = item;
+      else contacts.unshift(item);
       localStorage.setItem(STORAGE_KEYS.contacts, JSON.stringify(contacts));
       if (!prefillName) {
         document.getElementById('cnt-name').value = '';
         document.getElementById('cnt-id').value = '';
-        document.getElementById('cnt-bio').value = '';
       }
       renderContactos();
-      alert(`✅ Perfil público "${name}" (${rawId}) guardado en contactos.`);
+      if (!prefillName) alert(`✅ Contacto "${name}" (${rawId}) guardado.`);
     }
 
-    function guardarRapidoContacto(name, id, bio = 'Perfil público en red Star', avatar = null) {
-      agregarContacto(name, id, bio, avatar);
+    function guardarRapidoContacto(name, id) {
+      agregarContacto(name, id);
+      alert(`✅ Contacto "${name}" (${id}) guardado.`);
     }
 
     function eliminarContacto(id) {
-      if (!confirm("¿Eliminar este contacto del directorio local?")) return;
+      if (!confirm("¿Eliminar este contacto?")) return;
       contacts = contacts.filter(c => c.id !== id);
       localStorage.setItem(STORAGE_KEYS.contacts, JSON.stringify(contacts));
       renderContactos();
+    }
+
+    function verMuroDeContacto(contactId) {
+      document.getElementById('muro-filter').value = 'contacts';
+      const pubBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Público'));
+      cambiarVista('public', pubBtn);
+      renderPublico(contactId);
     }
 
     function renderContactos() {
       const box = document.getElementById('contacts-list');
       if (!box) return;
       const term = (document.getElementById('cnt-search')?.value || '').trim().toLowerCase();
-      const filtered = contacts.filter(c =>
-        c.name.toLowerCase().includes(term) ||
-        c.id.toLowerCase().includes(term) ||
-        (c.bio || '').toLowerCase().includes(term)
-      );
+      const list = contacts.filter(c => !blockedNodes.includes(c.id) && (c.name.toLowerCase().includes(term) || c.id.toLowerCase().includes(term)));
 
-      box.innerHTML = filtered.length ? filtered.map(c => {
-        const av = c.avatar ? `<img src="${c.avatar}">` : '🌟';
-        return `
-          <div class="contact-card">
-            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-              <div class="mini-avatar">${av}</div>
-              <div style="min-width:0;">
-                <div style="font-weight:700; font-size:0.9rem; color:var(--star-gold); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.name}</div>
-                <div style="font-family:monospace; font-size:0.74rem; color:var(--cyan);">${c.id}</div>
-                <div style="font-size:0.75rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.bio || ''}</div>
-              </div>
-            </div>
-            <div style="display:flex; gap:5px; flex-shrink:0;">
-              <button class="act-btn" style="color:var(--green);" onclick="irChatPrivado('${c.id}')">💬</button>
-              <button class="act-btn" style="color:var(--star-gold);" onclick="dedicarRapidoContacto('${c.name.replace(/'/g, "\\'")}', '${c.id}')">🎁</button>
-              <button class="act-btn" style="color:var(--red);" onclick="eliminarContacto('${c.id}')">🗑️</button>
-            </div>
+      box.innerHTML = list.length ? list.map(c => `
+        <div class="contact-card">
+          <div style="min-width:0;">
+            <div style="font-weight:700; font-size:0.92rem; color:var(--star-gold);">⭐ ${escapeHtml(c.name)}</div>
+            <div style="font-family:monospace; font-size:0.78rem; color:var(--cyan);">${escapeHtml(c.id)}</div>
           </div>
-        `;
-      }).join('') : `<div class="card-box" style="font-size:0.82rem; color:var(--text-muted);">No hay contactos que coincidan con la búsqueda.</div>`;
-    }
-
-    function dedicarRapidoContacto(name, id) {
-      const label = `${name} (${id})`;
-      document.getElementById('pub-dedicate').value = label;
-      document.getElementById('crea-dedicate').value = label;
-      const pubBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Público'));
-      if (pubBtn) cambiarVista('public', pubBtn);
-      alert(`🎁 Destinatario "${label}" cargado para dedicatoria con un toque.`);
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="act-btn" style="color:var(--green);" onclick="irChatPrivado('${c.id}')">💬 Chat</button>
+            <button class="act-btn" style="color:var(--cyan);" onclick="verMuroDeContacto('${c.id}')">📰 Muro</button>
+            <button class="act-btn" style="color:var(--star-gold);" onclick="abrirQRDeContacto('${escapeHtml(c.name).replace(/'/g, "\\'")}', '${c.id}')">📲 QR</button>
+            <button class="act-btn" style="color:var(--red);" onclick="eliminarContacto('${c.id}')">🗑️</button>
+          </div>
+        </div>
+      `).join('') : `<div class="card-box" style="font-size:0.82rem; color:var(--text-muted);">No hay contactos guardados.</div>`;
     }
 
     function abrirSelectorContacto(target) {
@@ -919,81 +1778,67 @@ function persistAll() {
       box.innerHTML = contacts.length ? contacts.map(c => {
         const displayVal = target === 'chat' ? c.id : `${c.name} (${c.id})`;
         return `
-          <div class="contact-pick-row" onclick="seleccionarContactoModal('${displayVal.replace(/'/g, "\\'")}', '${c.id}')">
+          <div class="contact-pick-row" onclick="seleccionarContactoModal('${escapeHtml(displayVal).replace(/'/g, "\\'")}', '${c.id}')">
             <div>
-              <div style="font-weight:700; font-size:0.86rem; color:var(--star-gold);">⭐ ${c.name}</div>
-              <div style="font-family:monospace; font-size:0.74rem; color:var(--cyan);">${c.id} • ${c.bio || ''}</div>
+              <div style="font-weight:700; font-size:0.86rem; color:var(--star-gold);">⭐ ${escapeHtml(c.name)}</div>
+              <div style="font-family:monospace; font-size:0.74rem; color:var(--cyan);">${escapeHtml(c.id)}</div>
             </div>
             <span class="badge-tag" style="background:rgba(0,210,255,0.14); color:var(--cyan);">Elegir</span>
           </div>
         `;
-      }).join('') : `<div style="font-size:0.82rem; color:var(--text-muted);">No hay contactos guardados todavía.</div>`;
+      }).join('') : `<div style="font-size:0.82rem; color:var(--text-muted);">Aún no tienes contactos guardados.</div>`;
       document.getElementById('pick-contact-modal').classList.add('open');
     }
 
-function seleccionarContactoModal(value, rawId) {
+    function seleccionarContactoModal(value, rawId) {
       if (contactPickTarget === 'chat') {
         document.getElementById('peer-target').value = rawId;
         cerrarModal('pick-contact-modal');
-        conectarNodo1a1();
-      } else if (contactPickTarget === 'pub-dedicate') {
-        document.getElementById('pub-dedicate').value = value;
-        cerrarModal('pick-contact-modal');
-      } else if (contactPickTarget === 'crea-dedicate') {
-        document.getElementById('crea-dedicate').value = value;
+        conectarNodo1a1(true);
+      } else {
+        document.getElementById(contactPickTarget).value = value;
         cerrarModal('pick-contact-modal');
       }
     }
 
-    /* MOTOR DE NOTIFICACIONES */
+    /* NOTIFICACIONES */
     function playAlertTone() {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.frequency.setValueAtTime(840, ctx.currentTime);
+        gain.gain.setValueAtTime(0.07, ctx.currentTime);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.16);
+        osc.stop(ctx.currentTime + 0.14);
       } catch (e) {}
     }
 
     function pushNotificacion(kind, title, body, postUrl = '') {
       const entry = {
         id: Date.now() + Math.floor(Math.random() * 1000),
-        kind,
-        title,
-        body,
-        postUrl,
+        kind, title, body, postUrl,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       notifications.unshift(entry);
       localStorage.setItem(STORAGE_KEYS.notifs, JSON.stringify(notifications));
       actualizarContadorNotif();
       playAlertTone();
-
-      const toast = document.getElementById('toast-banner');
-      document.getElementById('toast-title').textContent = title;
-      document.getElementById('toast-body').textContent = body;
-      toast.classList.add('show');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.remove('show'), 4500);
-
       if ('Notification' in window && Notification.permission === 'granted') {
         try { new Notification(title, { body }); } catch (e) {}
       }
     }
 
-    function cerrarToast() {
-      document.getElementById('toast-banner').classList.remove('show');
-      abrirNotificaciones();
-    }
-
     function actualizarContadorNotif() {
-      document.getElementById('notif-count').textContent = notifications.length;
+      const count = notifications.length;
+      const btn = document.getElementById('moon-notif-btn');
+      const badge = document.getElementById('notif-count');
+      badge.textContent = count > 99 ? '99+' : String(count);
+      if (count > 0) btn.classList.add('has-alerts');
+      else btn.classList.remove('has-alerts');
     }
 
     function abrirNotificaciones() {
@@ -1001,13 +1846,13 @@ function seleccionarContactoModal(value, rawId) {
       box.innerHTML = notifications.length ? notifications.map(n => `
         <div class="item-card" style="padding:9px;">
           <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--text-muted);">
-            <span>${n.kind}</span><span>${n.time}</span>
+            <span>${escapeHtml(n.kind)}</span><span>${escapeHtml(n.time)}</span>
           </div>
-          <div style="font-weight:700; font-size:0.84rem; color:var(--star-gold); margin-top:2px;">${n.title}</div>
-          <div style="font-size:0.8rem; margin-top:2px;">${n.body}</div>
-          ${n.postUrl ? `<div class="post-link-box">🔗 <a href="${n.postUrl}" style="color:var(--cyan);">Abrir enlace de publicación</a></div>` : ''}
+          <div style="font-weight:700; font-size:0.84rem; color:var(--star-gold); margin-top:2px;">${escapeHtml(n.title)}</div>
+          <div style="font-size:0.8rem; margin-top:2px;">${escapeHtml(n.body)}</div>
+          ${n.postUrl ? `<div class="post-link-box">🔗 <a href="${escapeHtml(n.postUrl)}" style="color:var(--cyan);">Abrir publicación</a></div>` : ''}
         </div>
-      `).join('') : `<div style="font-size:0.82rem; color:var(--text-muted);">No hay notificaciones registradas.</div>`;
+      `).join('') : `<div style="font-size:0.82rem; color:var(--text-muted);">Sin notificaciones nuevas. La estrella está en calma.</div>`;
       document.getElementById('notif-modal').classList.add('open');
     }
 
@@ -1018,73 +1863,95 @@ function seleccionarContactoModal(value, rawId) {
       abrirNotificaciones();
     }
 
-window.onload = () => {
+/* INICIO, PARÁMETROS DE ENLACE EXTERNO Y HASH FOCALIZADO */
+    window.onload = async () => {
+      await openStarIDB();
+      registrarServiceWorkerOffline();
       if ('Notification' in window && Notification.permission === 'default') {
         Notification.requestPermission().catch(() => {});
       }
+
       const params = new URLSearchParams(window.location.search);
-      const connectParam = params.get('connect');
+      const connectParam = params.get('connect') || params.get('node');
       const nameParam = params.get('name');
-      const bioParam = params.get('bio');
+      const viewParam = params.get('view');
+      const catParam = params.get('cat');
+
       if (connectParam) {
-        document.getElementById('peer-target').value = connectParam.toUpperCase();
-        if (nameParam) agregarContacto(decodeURIComponent(nameParam), connectParam.toUpperCase(), bioParam ? decodeURIComponent(bioParam) : 'Agregado desde enlace QR');
+        const cleanId = connectParam.toUpperCase();
+        document.getElementById('peer-target').value = cleanId;
+        if (nameParam) agregarContacto(decodeURIComponent(nameParam), cleanId);
+        const extBanner = document.getElementById('external-node-banner');
+        if (extBanner) {
+          extBanner.style.display = 'block';
+          extBanner.innerHTML = `
+            <div style="font-size:0.84rem; font-weight:800; color:var(--cyan);">🌐 Dirección Web de Comunicación Star: ${escapeHtml(cleanId)}</div>
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">Puedes enlazar por chat privado o ver su espacio en Comunicación Star.</div>
+            <div style="display:flex; gap:7px; margin-top:7px;">
+              <button class="btn btn-cyan" style="padding:7px;" onclick="irChatPrivado('${escapeHtml(cleanId)}')">💬 Ir al Chat 1 a 1</button>
+              <button class="btn btn-green" style="padding:7px;" onclick="guardarRapidoContacto('${escapeHtml(cleanId)}', '${escapeHtml(cleanId)}')">📇 Guardar Contacto</button>
+            </div>
+          `;
+        }
+      }
+
+      if (catParam && document.getElementById('catalog-filter-select')) {
+        document.getElementById('catalog-filter-select').value = catParam;
       }
 
       if (myNode) {
         document.getElementById('auth-screen').style.display = 'none';
-        if (sessionStorage.getItem('star_v8_locked') === '1') {
+        if (sessionStorage.getItem('star_v14_locked') === '1') {
           document.getElementById('lock-user-label').textContent = `Nodo: ${myNode.alias} (${myNode.id})`;
           document.getElementById('lock-screen').style.display = 'flex';
         } else {
           iniciarPeer();
           actualizarTodoUI();
+          if (viewParam === 'market') {
+            const mBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Mercado'));
+            cambiarVista('market', mBtn);
+          } else if (viewParam === 'public' || window.location.hash.startsWith('#pub-')) {
+            const pBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Público'));
+            cambiarVista('public', pBtn);
+          } else if (window.location.hash.startsWith('#crea-')) {
+            const cBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Creadores'));
+            cambiarVista('creators', cBtn);
+          }
+          enfocarHashPublicacion();
         }
       }
-      resaltarPublicacionDesdeHash();
     };
 
-    function resaltarPublicacionDesdeHash() {
+    function enfocarHashPublicacion() {
       const h = window.location.hash;
-      if (!h) return;
-      if (h.startsWith('#pub-')) {
-        const pubBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Público'));
-        if (pubBtn) cambiarVista('public', pubBtn);
-        setTimeout(() => {
-          const el = document.getElementById(h.slice(1));
-          if (el) { el.classList.add('highlighted'); el.scrollIntoView({ behavior: 'smooth' }); }
-        }, 120);
-      } else if (h.startsWith('#crea-')) {
-        const creaBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Creadores'));
-        if (creaBtn) cambiarVista('creators', creaBtn);
-        setTimeout(() => {
-          const el = document.getElementById(h.slice(1));
-          if (el) { el.classList.add('highlighted'); el.scrollIntoView({ behavior: 'smooth' }); }
-        }, 120);
-      }
+      if (!h || h.length < 2) return;
+      setTimeout(() => {
+        const target = document.querySelector(h);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.classList.add('focused-post');
+          setTimeout(() => target.classList.remove('focused-post'), 2600);
+        }
+      }, 150);
     }
 
     function cargarFotoPerfil(e, previewId) {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        tempAvatarBase64 = ev.target.result;
+      fileToCompressedDataUrl(file, 240, 0.75).then(dataUrl => {
+        tempAvatarBase64 = dataUrl;
         document.getElementById(previewId).innerHTML = `<img src="${tempAvatarBase64}">`;
-      };
-      reader.readAsDataURL(file);
+      });
     }
 
     function actualizarFotoPerfil(e) {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        myNode.avatar = ev.target.result;
+      fileToCompressedDataUrl(file, 240, 0.75).then(dataUrl => {
+        myNode.avatar = dataUrl;
         persistAll();
         actualizarTodoUI();
-      };
-      reader.readAsDataURL(file);
+      });
     }
 
     async function homologarNodo() {
@@ -1104,28 +1971,37 @@ window.onload = () => {
       const id = "STAR-" + Math.abs(h).toString(16).toUpperCase().padStart(6, '0').slice(0, 6);
       const passHash = await hashPass(pass);
 
-      myNode = { alias, bio, phone, email, id, passHash, avatar: tempAvatarBase64 };
+      myNode = { alias, bio, phone, email, id, passHash, avatar: tempAvatarBase64, socials: {} };
       persistAll();
       document.getElementById('auth-screen').style.display = 'none';
       iniciarPeer();
       actualizarTodoUI();
     }
 
-async function guardarCambiosPerfil() {
+    async function guardarCambiosPerfil() {
       const n = document.getElementById('edit-name').value.trim();
       const b = document.getElementById('edit-bio').value.trim();
       const newPass = document.getElementById('edit-pass').value;
       if (n) myNode.alias = n;
       if (b) myNode.bio = b;
       if (newPass) myNode.passHash = await hashPass(newPass);
+
+      myNode.socials = {
+        fb: normalizarUrlSocial(document.getElementById('soc-fb').value, 'fb'),
+        ig: normalizarUrlSocial(document.getElementById('soc-ig').value, 'ig'),
+        x: normalizarUrlSocial(document.getElementById('soc-x').value, 'x'),
+        tt: normalizarUrlSocial(document.getElementById('soc-tt').value, 'tt'),
+        web: normalizarUrlSocial(document.getElementById('soc-web').value, 'web')
+      };
+
       persistAll();
       document.getElementById('edit-pass').value = '';
       actualizarTodoUI();
-      alert("✅ Perfil público y contraseña guardados en el dispositivo.");
+      alert("✅ Perfil, enlaces de redes y seguridad guardados.");
     }
 
     function bloquearSesion() {
-      sessionStorage.setItem('star_v8_locked', '1');
+      sessionStorage.setItem('star_v14_locked', '1');
       document.getElementById('lock-user-label').textContent = `Nodo: ${myNode.alias} (${myNode.id})`;
       document.getElementById('lock-screen').style.display = 'flex';
     }
@@ -1140,7 +2016,7 @@ async function guardarCambiosPerfil() {
       const inputPass = document.getElementById('unlock-pass').value;
       const hashed = await hashPass(inputPass);
       if (hashed === myNode.passHash) {
-        sessionStorage.removeItem('star_v8_locked');
+        sessionStorage.removeItem('star_v14_locked');
         document.getElementById('unlock-pass').value = '';
         document.getElementById('lock-screen').style.display = 'none';
         iniciarPeer();
@@ -1151,59 +2027,144 @@ async function guardarCambiosPerfil() {
     }
 
     function borrarTodosLosDatosManualmente() {
-      if (confirm("⚠️ Has seleccionado borrar TODOS los datos locales (perfil, mensajes, publicaciones, mercado, creadores, contactos y notificaciones). ¿Deseas continuar?")) {
+      if (confirm("⚠️ ¿Borrar TODOS los datos locales?")) {
         if (peer) peer.destroy();
         localStream?.getTracks().forEach(t => t.stop());
         roomStream?.getTracks().forEach(t => t.stop());
         Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+        if (idbInstance) indexedDB.deleteDatabase('ComunicacionStarDB_v14');
         sessionStorage.clear();
         location.href = window.location.pathname;
       }
     }
 
-    function construirQRPayload() {
-      return `${window.location.origin}${window.location.pathname}?connect=${myNode.id}&name=${encodeURIComponent(myNode.alias)}&bio=${encodeURIComponent(myNode.bio || '')}`;
+    /* QR */
+    function construirQRPayload(targetId = null, targetName = null) {
+      const id = targetId || myNode.id;
+      const nm = targetName || myNode.alias;
+      return `${window.location.origin}${window.location.pathname}?connect=${encodeURIComponent(id)}&name=${encodeURIComponent(nm)}`;
     }
 
-    function abrirMiQR() {
+    function mostrarModalQR(title, labelText, payloadText, fileName) {
+      currentQRPayloadText = payloadText;
+      currentQRFileName = fileName;
+      currentQRLabelText = labelText;
+      document.getElementById('qr-modal-title').textContent = title;
       const box = document.getElementById('qrcode-box');
       box.innerHTML = '';
-      new QRCode(box, { text: construirQRPayload(), width: 190, height: 190, colorDark: "#070b14", colorLight: "#ffffff" });
-      document.getElementById('qr-text-id').textContent = `${myNode.alias} • ${myNode.id}`;
+      new QRCode(box, { text: payloadText, width: 190, height: 190, colorDark: "#070b14", colorLight: "#ffffff" });
+      document.getElementById('qr-text-id').textContent = labelText;
       document.getElementById('my-qr-modal').classList.add('open');
     }
 
-    function copiarEnlaceQR() {
-      navigator.clipboard?.writeText(construirQRPayload());
-      alert("Enlace de perfil público QR copiado.");
+    function abrirMiQR() {
+      mostrarModalQR("📲 Tarjeta QR de Perfil Público", `${myNode.alias} • ${myNode.id}`, construirQRPayload(myNode.id, myNode.alias), `QR_${myNode.id}.png`);
     }
 
-    async function abrirEscanerQR(mode = 'chat') {
+    function abrirQRDeContacto(name, id) {
+      mostrarModalQR(`📲 QR de Contacto: ${name}`, `${name} • ${id}`, construirQRPayload(id, name), `QR_${id}.png`);
+    }
+
+    function descargarImagenQR() {
+      const box = document.getElementById('qrcode-box');
+      const img = box.querySelector('img');
+      const canvas = box.querySelector('canvas');
+      const dataUrl = img ? img.src : (canvas ? canvas.toDataURL('image/png') : null);
+      if (!dataUrl) return alert("No se pudo generar la imagen QR.");
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = currentQRFileName;
+      a.click();
+    }
+
+    function copiarEnlaceQR() {
+      navigator.clipboard?.writeText(currentQRPayloadText);
+      alert("Enlace QR copiado.");
+    }
+
+    function decodificarCanvasQR(canvas) {
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      if (typeof jsQR === 'function') {
+        const res = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+        if (res && res.data) return res.data;
+      }
+      return null;
+    }
+
+async function abrirEscanerQR(mode = 'chat') {
       qrTargetField = mode;
       document.getElementById('manual-qr-paste').value = '';
       document.getElementById('scan-qr-modal').classList.add('open');
       try {
         qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         const vid = document.getElementById('qr-video');
+        const scanCanvas = document.getElementById('qr-scan-canvas');
         vid.srcObject = qrStream;
 
-        if ('BarcodeDetector' in window) {
-          const detector = new BarcodeDetector({ formats: ['qr_code'] });
-          const scanInterval = setInterval(async () => {
-            if (!qrStream) return clearInterval(scanInterval);
+        clearInterval(qrLoopTimer);
+        qrLoopTimer = setInterval(async () => {
+          if (!qrStream || vid.readyState < 2) return;
+          scanCanvas.width = vid.videoWidth || 320;
+          scanCanvas.height = vid.videoHeight || 240;
+          scanCanvas.getContext('2d').drawImage(vid, 0, 0, scanCanvas.width, scanCanvas.height);
+
+          const rawJsQR = decodificarCanvasQR(scanCanvas);
+          if (rawJsQR) {
+            clearInterval(qrLoopTimer);
+            aplicarDatoQR(rawJsQR);
+            cerrarEscanerQR();
+            return;
+          }
+          if ('BarcodeDetector' in window) {
             try {
-              const codes = await detector.detect(vid);
+              const det = new BarcodeDetector({ formats: ['qr_code'] });
+              const codes = await det.detect(scanCanvas);
               if (codes.length > 0) {
-                clearInterval(scanInterval);
+                clearInterval(qrLoopTimer);
                 aplicarDatoQR(codes[0].rawValue);
                 cerrarEscanerQR();
               }
             } catch (e) {}
-          }, 500);
-        }
+          }
+        }, 350);
       } catch (e) {
-        alert("Cámara no disponible. Pega el código o enlace QR manualmente.");
+        alert("Cámara no disponible. Puedes usar 'Seleccionar Imagen con QR' o pegar el código.");
       }
+    }
+
+    function leerQRDesdeImagenArchivo(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = async () => {
+          const canvas = document.getElementById('qr-scan-canvas');
+          canvas.width = img.width || 400;
+          canvas.height = img.height || 400;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          let found = decodificarCanvasQR(canvas);
+          if (!found && 'BarcodeDetector' in window) {
+            try {
+              const det = new BarcodeDetector({ formats: ['qr_code'] });
+              const codes = await det.detect(canvas);
+              if (codes.length > 0) found = codes[0].rawValue;
+            } catch (err) {}
+          }
+
+          if (found) {
+            aplicarDatoQR(found);
+            cerrarEscanerQR();
+          } else {
+            alert("No se detectó un código QR claro en la imagen.");
+          }
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
     }
 
     function procesarCodigoQRManual() {
@@ -1212,87 +2173,143 @@ async function guardarCambiosPerfil() {
       cerrarEscanerQR();
     }
 
-function aplicarDatoQR(raw) {
+    function aplicarDatoQR(raw) {
       const match = raw.match(/STAR-[A-Z0-9]{6}/i);
       const id = match ? match[0].toUpperCase() : raw.trim();
       const nameMatch = raw.match(/[?&]name=([^&]+)/i);
-      const bioMatch = raw.match(/[?&]bio=([^&]+)/i);
-      const parsedName = nameMatch ? decodeURIComponent(nameMatch[1]) : id;
-      const parsedBio = bioMatch ? decodeURIComponent(bioMatch[1]) : '';
+      const parsedName = nameMatch ? decodeURIComponent(nameMatch[1]) : '';
 
       if (qrTargetField === 'chat') {
         document.getElementById('peer-target').value = id;
-        conectarNodo1a1();
+        conectarNodo1a1(true);
       } else if (qrTargetField === 'pub-dedicate') {
-        document.getElementById('pub-dedicate').value = parsedName !== id ? `${parsedName} (${id})` : id;
+        document.getElementById('pub-dedicate').value = parsedName ? `${parsedName} (${id})` : id;
       } else if (qrTargetField === 'crea-dedicate') {
-        document.getElementById('crea-dedicate').value = parsedName !== id ? `${parsedName} (${id})` : id;
+        document.getElementById('crea-dedicate').value = parsedName ? `${parsedName} (${id})` : id;
       } else if (qrTargetField === 'contact-form') {
         document.getElementById('cnt-id').value = id;
-        if (parsedName !== id) document.getElementById('cnt-name').value = parsedName;
-        if (parsedBio) document.getElementById('cnt-bio').value = parsedBio;
+        if (parsedName) document.getElementById('cnt-name').value = parsedName;
       }
     }
 
     function cerrarEscanerQR() {
+      clearInterval(qrLoopTimer);
       qrStream?.getTracks().forEach(t => t.stop());
       qrStream = null;
       cerrarModal('scan-qr-modal');
     }
 
+    /* P2P + SALA PRIVADA */
+    function setNetStatus(text, color = 'var(--green)') {
+      const el = document.getElementById('ui-net-status');
+      if (el) { el.textContent = text; el.style.color = color; }
+    }
+
     function iniciarPeer() {
-      if (typeof Peer === 'undefined' || peer) return;
-      peer = new Peer(myNode.id);
-      peer.on('open', () => { document.getElementById('ui-net-status').textContent = 'En línea'; });
+      if (!myNode || typeof Peer === 'undefined') return setNetStatus('Offline / Local', 'var(--star-gold)');
+      if (peer && !peer.destroyed) return;
+
+      peer = new Peer(myNode.id, PEER_CONFIG);
+      peer.on('open', id => setNetStatus(`En línea (${id})`, 'var(--green)'));
+      peer.on('disconnected', () => {
+        setNetStatus('Reconectando...', 'var(--star-gold)');
+        setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500);
+      });
+      peer.on('error', () => {
+        setNetStatus(navigator.onLine ? 'Red P2P limitada' : 'Modo Sin Conexión', 'var(--star-gold)');
+      });
+
       peer.on('connection', conn => {
         if (blockedNodes.includes(conn.peer)) return conn.close();
         activeConn = conn;
+        groupConns[conn.peer] = conn;
         document.getElementById('peer-target').value = conn.peer;
-        pushNotificacion('🔗 Conexión P2P', 'Nodo enlazado', `${conn.peer} se conectó a tu canal privado.`);
+        pushNotificacion('🔗 Conexión 1 a 1', 'Enlace establecido', `${conn.peer} se conectó contigo.`);
         escucharDatos(conn);
       });
+
       peer.on('call', async call => {
         if (blockedNodes.includes(call.peer)) return call.close();
+        if (call.metadata?.roomId && currentRoomId === call.metadata.roomId && roomStream) {
+          call.answer(roomStream);
+          groupCalls[call.peer] = call;
+          call.on('stream', rem => agregarVideoTileGrupal(call.peer, rem));
+          return;
+        }
         const esVideo = Boolean(call.metadata?.video);
-        pushNotificacion(
-          esVideo ? '📹 Videollamada' : '📞 Llamada de Voz',
-          esVideo ? `Videollamada entrante de ${call.peer}` : `Llamada entrante de ${call.peer}`,
-          'Responde o rechaza la llamada directa P2P.'
-        );
+        pushNotificacion(esVideo ? '📹 Videollamada' : '📞 Llamada', `${esVideo ? 'Videollamada' : 'Llamada'} entrante de ${call.peer}`, 'Responde o rechaza la llamada.');
         if (!confirm(`${esVideo ? '📹 Videollamada' : '📞 Llamada'} entrante de ${call.peer}. ¿Aceptar?`)) return call.close();
         try {
-          localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          localStream = await navigator.mediaDevices.getUserMedia({ video: esVideo, audio: true });
           document.getElementById('local-video-1a1').srcObject = localStream;
+          document.getElementById('call-1a1-title').textContent = `${esVideo ? '📹 Videollamada' : '📞 Llamada'} con ${call.peer}`;
+          document.getElementById('call-1a1-state').textContent = 'Conectado en vivo';
           document.getElementById('call-1a1-modal').classList.add('open');
           call.answer(localStream);
           activeCall = call;
-          call.on('stream', rem => { document.getElementById('remote-video-1a1').srcObject = rem; });
-        } catch (e) { alert("Permiso de cámara/micrófono requerido."); }
-      });
-    }
-
-    function escucharDatos(conn) {
-      conn.on('data', data => {
-        if (data.type === 'CHAT') {
-          privateMsgs.push({ from: conn.peer, text: data.text, extra: data.extra || '', time: data.time, mine: false });
-          localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
-          renderPrivado();
-          const tipoAlerta = data.fileName ? `📎 Archivo (${data.fileName})` : '💬 Nuevo mensaje';
-          pushNotificacion(tipoAlerta, `${tipoAlerta} de ${conn.peer}`, data.text || data.fileName || 'Contenido recibido');
-        } else if (data.type === 'DEDICATE_ALERT') {
-          pushNotificacion('⭐ Dedicatoria / Mención', data.title, data.body, data.postUrl);
+          call.on('stream', rem => {
+            document.getElementById('remote-video-1a1').srcObject = rem;
+            document.getElementById('remote-audio-1a1').srcObject = rem;
+          });
+        } catch (e) {
+          alert("No se pudo acceder a micrófono/cámara.");
+          call.close();
         }
       });
     }
 
-    function conectarNodo1a1() {
-      const targetId = document.getElementById('peer-target').value.trim().toUpperCase();
-      if (!targetId || !peer) return alert("Ingresa o escanea un ID válido.");
-      activeConn = peer.connect(targetId);
-      activeConn.on('open', () => {
-        alert(`✅ Conectado 1 a 1 con ${targetId}`);
-        escucharDatos(activeConn);
+starBus.onmessage = ev => {
+      const msg = ev.data;
+      if (!myNode || !msg || msg.from === myNode.id || blockedNodes.includes(msg.from)) return;
+      if (msg.to === myNode.id && msg.kind === 'CHAT') {
+        privateMsgs.push({ id: msg.id || Date.now(), from: msg.from, text: msg.text, extra: msg.extra || '', time: msg.time, mine: false, delivery: '⚡ Canal Local', reactions: {} });
+        localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
+        renderPrivado();
+        pushNotificacion('💬 Mensaje 1 a 1', `Mensaje de ${msg.from}`, msg.text || msg.fileName || 'Archivo');
+      } else if (msg.to === myNode.id && msg.kind === 'DEDICATE') {
+        pushNotificacion('⭐ Dedicatoria', msg.title, msg.body, msg.postUrl);
+      } else if (msg.kind === 'ROOM_CHAT' && currentRoomId && msg.roomId === currentRoomId) {
+        if (currentRoomPass && msg.roomPass && msg.roomPass !== currentRoomPass) return;
+        registrarMensajeSala(msg.item);
+      }
+    };
+
+    function escucharDatos(conn) {
+      conn.on('data', data => {
+        if (blockedNodes.includes(conn.peer)) return;
+        if (data.type === 'CHAT') {
+          privateMsgs.push({ id: data.id || Date.now(), from: conn.peer, text: data.text, extra: data.extra || '', time: data.time, mine: false, delivery: '📡 P2P', reactions: {} });
+          localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
+          renderPrivado();
+          pushNotificacion(data.fileName ? `📎 ${data.fileName}` : '💬 Mensaje 1 a 1', `Mensaje de ${conn.peer}`, data.text || data.fileName || 'Archivo');
+        } else if (data.type === 'DEDICATE_ALERT') {
+          pushNotificacion('⭐ Dedicatoria', data.title, data.body, data.postUrl);
+        } else if (data.type === 'ROOM_CHAT' && currentRoomId && data.roomId === currentRoomId) {
+          if (currentRoomPass && data.roomPass && data.roomPass !== currentRoomPass) return;
+          registrarMensajeSala(data.item);
+        }
       });
+    }
+
+    function conectarNodo1a1(showAlert = true) {
+      const targetId = document.getElementById('peer-target').value.trim().toUpperCase();
+      if (!targetId) {
+        if (showAlert) alert("Ingresa o selecciona el ID del nodo destino.");
+        return null;
+      }
+      if (!peer || peer.disconnected) iniciarPeer();
+      if (!peer) return null;
+
+      const conn = peer.connect(targetId, { reliable: true });
+      conn.on('open', () => {
+        activeConn = conn;
+        escucharDatos(conn);
+        if (showAlert) alert(`✅ Enlazado 1 a 1 con ${targetId}`);
+      });
+      conn.on('error', () => {
+        if (showAlert) alert(`No se pudo enlazar con ${targetId}.`);
+      });
+      return conn;
     }
 
     function actualizarTodoUI() {
@@ -1301,12 +2318,25 @@ function aplicarDatoQR(raw) {
       document.getElementById('ui-id').textContent = myNode.id;
       document.getElementById('edit-name').value = myNode.alias;
       document.getElementById('edit-bio').value = myNode.bio;
+      document.getElementById('catalog-name-input').value = catalogTitle;
+
+      const s = myNode.socials || {};
+      document.getElementById('soc-fb').value = s.fb || '';
+      document.getElementById('soc-ig').value = s.ig || '';
+      document.getElementById('soc-x').value = s.x || '';
+      document.getElementById('soc-tt').value = s.tt || '';
+      document.getElementById('soc-web').value = s.web || '';
+      const myStarUrl = construirDireccionStarPropia();
+      document.getElementById('my-star-web-link').innerHTML = `🔗 <a href="${escapeHtml(myStarUrl)}" style="color:var(--cyan);">${escapeHtml(myStarUrl)}</a>`;
+      renderRedesSocialesPerfil();
+
       const avatarHtml = myNode.avatar ? `<img src="${myNode.avatar}">` : '⭐';
       document.getElementById('ui-avatar').innerHTML = avatarHtml;
       document.getElementById('edit-avatar-preview').innerHTML = avatarHtml;
-      document.getElementById('node-tech-info').innerHTML = `<strong>ID:</strong> ${myNode.id} • <strong>Tel:</strong> ${myNode.phone} • <strong>Correo:</strong> ${myNode.email}`;
+      actualizarResumenAlmacenamiento();
       actualizarContadorNotif();
       renderPrivado(); renderOrbitas(); renderPublico(); renderMercado(); renderCreadores(); renderContactos();
+      if (currentRoomId) renderSalaChat();
     }
 
     function cambiarVista(tab, btn) {
@@ -1314,29 +2344,44 @@ function aplicarDatoQR(raw) {
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById(`tab-${tab}`).classList.add('active');
       if (btn) btn.classList.add('active');
-      if (tab === 'fun' && !moviesLoaded) {
-        moviesLoaded = true;
-        buscarPeliculasAPI();
+      if (tab === 'fun' && !funInitialized) {
+        funInitialized = true;
+        buscarTVGratis();
+        buscarMediaGratis();
       }
     }
 
+    /* MENSAJES 1 A 1 CON ESTADO DE ENVÍO */
     function enviarPrivado(extraHtml = '', fileName = '') {
       const input = document.getElementById('msg-text');
       const text = input.value.trim();
       if (!text && !extraHtml) return;
-      const target = document.getElementById('peer-target').value.trim() || 'Bóveda Local';
+      const target = document.getElementById('peer-target').value.trim().toUpperCase() || 'BÓVEDA LOCAL';
       const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if (activeConn && activeConn.open) {
-        activeConn.send({ type: 'CHAT', text, extra: extraHtml, fileName, time });
+      const msgId = Date.now() + Math.floor(Math.random() * 100);
+      let delivery = '💾 Bóveda Local';
+
+      const payload = { type: 'CHAT', id: msgId, text, extra: extraHtml, fileName, time };
+      if (activeConn && activeConn.open && activeConn.peer === target) {
+        activeConn.send(payload);
+        delivery = '📡 P2P Enviado';
+      } else if (peer && target !== 'BÓVEDA LOCAL') {
+        const tmpConn = peer.connect(target, { reliable: true });
+        tmpConn.on('open', () => { activeConn = tmpConn; escucharDatos(tmpConn); tmpConn.send(payload); });
+        delivery = '📡 P2P / Cola';
       }
-      privateMsgs.push({ from: target, text, extra: extraHtml, time, mine: true });
+
+      starBus.postMessage({ kind: 'CHAT', id: msgId, from: myNode.id, to: target, text, extra: extraHtml, fileName, time });
+      if (delivery === '💾 Bóveda Local' && target !== 'BÓVEDA LOCAL') delivery = '⚡ Canal Local / Bóveda';
+
+      privateMsgs.push({ id: msgId, from: target, text, extra: extraHtml, time, mine: true, delivery, reactions: {} });
       localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
       input.value = '';
       renderPrivado();
     }
 
     function limpiarChatPrivado() {
-      if (confirm("¿Deseas borrar el historial de mensajes privados guardado en este dispositivo?")) {
+      if (confirm("¿Borrar el historial de mensajes privados?")) {
         privateMsgs = [];
         localStorage.setItem(STORAGE_KEYS.priv, JSON.stringify(privateMsgs));
         renderPrivado();
@@ -1349,22 +2394,26 @@ function aplicarDatoQR(raw) {
       fp.click();
     }
 
-    function manejarArchivo(e) {
+    async function manejarArchivo(e) {
       const f = e.target.files[0];
       if (!f) return;
-      const url = URL.createObjectURL(f);
       const kb = (f.size / 1024).toFixed(1);
-      let html = `<div class="attachment-box">📄 <strong>${f.name}</strong> (${kb} KB) • <a href="${url}" download="${f.name}" style="color:var(--star-gold);">Descargar</a></div>`;
-      if (f.type.startsWith('image/')) html += `<img src="${url}" style="width:100%; border-radius:8px; margin-top:5px;">`;
-      if (f.type.startsWith('audio/')) html += `<audio controls src="${url}" style="width:100%; margin-top:5px;"></audio>`;
-      if (f.type.startsWith('video/')) html += `<video controls src="${url}" style="width:100%; border-radius:8px; margin-top:5px;"></video>`;
+      const mediaKey = await saveMediaToIDB(f);
+      const dataUrl = f.type.startsWith('image/') && f.size < 2500000
+        ? await fileToCompressedDataUrl(f, 800, 0.75)
+        : URL.createObjectURL(f);
+
+      let html = `<div class="attachment-box">📄 <strong>${escapeHtml(f.name)}</strong> (${kb} KB) • <a href="${dataUrl}" download="${escapeHtml(f.name)}" style="color:var(--star-gold);">Abrir/Guardar</a></div>`;
+      if (f.type.startsWith('image/')) html += `<img src="${dataUrl}" data-idb="${mediaKey || ''}" style="width:100%; border-radius:8px; margin-top:5px;">`;
+      if (f.type.startsWith('audio/')) html += `<audio controls src="${dataUrl}" data-idb="${mediaKey || ''}" style="width:100%; margin-top:5px;"></audio>`;
+      if (f.type.startsWith('video/')) html += `<video controls src="${dataUrl}" data-idb="${mediaKey || ''}" style="width:100%; border-radius:8px; margin-top:5px;"></video>`;
       enviarPrivado(html, f.name);
       e.target.value = '';
     }
 
-    function enviarNotaPrivada() {
+function enviarNotaPrivada() {
       const n = prompt("Escribe una nota privada:");
-      if (n) enviarPrivado(`<div style="border-left:3px solid var(--star-gold); padding-left:8px; color:var(--star-gold);">📝 ${n}</div>`, 'Nota privada');
+      if (n) enviarPrivado(`<div style="border-left:3px solid var(--star-gold); padding-left:8px; color:var(--star-gold);">📝 ${escapeHtml(n)}</div>`, 'Nota privada');
     }
 
     function abrirGPS() {
@@ -1378,28 +2427,41 @@ function aplicarDatoQR(raw) {
       );
     }
 
-function confirmarGPS() {
+    function confirmarGPS() {
       const ref = document.getElementById('gps-desc').value.trim();
       const link = gpsCoords ? `https://maps.google.com/?q=${gpsCoords.lat},${gpsCoords.lng}` : '#';
       const coords = gpsCoords ? `${gpsCoords.lat}, ${gpsCoords.lng}` : 'Ubicación Manual';
-      enviarPrivado(`<div class="attachment-box">📍 <a href="${link}" target="_blank" style="color:var(--green);">${coords}</a><br><strong>Ref:</strong> ${ref || 'Sin detalles'}</div>`, 'Ubicación GPS');
+      enviarPrivado(`<div class="attachment-box">📍 <a href="${link}" target="_blank" style="color:var(--green);">${coords}</a><br><strong>Ref:</strong> ${escapeHtml(ref || 'Sin detalles')}</div>`, 'Ubicación GPS');
       document.getElementById('gps-desc').value = '';
       cerrarModal('gps-modal');
     }
 
     async function llamar1a1(conVideo) {
       const targetId = document.getElementById('peer-target').value.trim().toUpperCase();
-      if (!targetId) return alert("Ingresa el ID del nodo destino.");
+      if (!targetId) return alert("Ingresa o selecciona el ID del nodo destino.");
+      if (!peer || peer.disconnected) iniciarPeer();
+
       document.getElementById('call-1a1-title').textContent = conVideo ? `📹 Videollamada con ${targetId}` : `📞 Llamada con ${targetId}`;
+      document.getElementById('call-1a1-state').textContent = 'Solicitando micrófono/cámara...';
       document.getElementById('call-1a1-modal').classList.add('open');
+
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        localStream = await navigator.mediaDevices.getUserMedia({ video: conVideo, audio: true });
         document.getElementById('local-video-1a1').srcObject = localStream;
+        document.getElementById('call-1a1-state').textContent = `Llamando a ${targetId}...`;
+
         if (peer) {
           activeCall = peer.call(targetId, localStream, { metadata: { video: conVideo } });
-          activeCall.on('stream', rem => { document.getElementById('remote-video-1a1').srcObject = rem; });
+          activeCall.on('stream', rem => {
+            document.getElementById('call-1a1-state').textContent = '🟢 Conectado';
+            document.getElementById('remote-video-1a1').srcObject = rem;
+            document.getElementById('remote-audio-1a1').srcObject = rem;
+          });
         }
-      } catch (e) { alert("Activa permisos de cámara/micrófono."); colgar1a1(); }
+      } catch (e) {
+        alert("Permiso de micrófono/cámara denegado o no disponible.");
+        colgar1a1();
+      }
     }
 
     function colgar1a1() {
@@ -1413,30 +2475,169 @@ function confirmarGPS() {
       box.innerHTML = privateMsgs.map(m => `
         <div class="bubble ${m.mine ? 'me' : ''}">
           <div>${m.text}</div>${m.extra || ''}
-          <div class="bubble-meta"><span>${m.mine ? 'Para: ' + m.from : 'De: ' + m.from}</span><span>${m.time}</span></div>
+          ${renderReactionsHtml(m.reactions, 'reactPrivateMsg', m.id)}
+          <div class="bubble-meta">
+            <span>${m.mine ? 'Para: ' + escapeHtml(m.from) : 'De: ' + escapeHtml(m.from)}</span>
+            <span>${m.delivery ? escapeHtml(m.delivery) + ' • ' : ''}${escapeHtml(m.time)}</span>
+          </div>
         </div>
       `).join('');
+      rehidratarMultimediaIDB(box);
       box.scrollTop = box.scrollHeight;
     }
 
+    /* SALA PRIVADA + RECONEXIÓN RÁPIDA */
     function crearSalaNueva() {
-      document.getElementById('room-code-input').value = "SALA-" + Math.floor(100 + Math.random() * 900);
+      const code = "PRIV-" + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('room-code-input').value = code;
       unirseSala();
     }
 
     async function unirseSala() {
       const code = document.getElementById('room-code-input').value.trim().toUpperCase();
-      if (!code) return alert("Ingresa un código de sala.");
+      if (!code) return alert("Ingresa o crea un código de sala privada.");
       currentRoomId = code;
+      currentRoomPass = document.getElementById('room-pass-input').value.trim();
+      if (!roomChats[currentRoomId]) roomChats[currentRoomId] = [];
+
       document.getElementById('active-room-panel').style.display = 'block';
-      document.getElementById('room-active-label').textContent = `🟢 Reunión: ${code}`;
+      document.getElementById('room-active-label').textContent = `🔐 Sala Privada: ${code} (${myNode.id})`;
+      document.getElementById('room-relink-status').textContent = `Estado de sala: Conectada • ${Object.keys(groupConns).length} enlaces activos`;
+      document.getElementById('room-videos').innerHTML = `
+        <div class="video-tile"><video id="my-room-video" autoplay muted playsinline></video><div class="tile-label">⭐ ${escapeHtml(myNode.alias)}</div></div>
+      `;
+
       try {
         roomStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        document.getElementById('room-videos').innerHTML = `
-          <div class="video-tile"><video id="my-room-video" autoplay muted playsinline></video><div class="tile-label">⭐ ${myNode.alias}</div></div>
-        `;
         document.getElementById('my-room-video').srcObject = roomStream;
-      } catch (e) { alert("Permiso de cámara/micrófono requerido."); }
+      } catch (e) {
+        alert("Entraste al chat y galería de la sala; activa cámara/micrófono si deseas video grupal.");
+      }
+      renderSalaChat();
+    }
+
+    async function reenlazarSalaPrivada() {
+      if (!currentRoomId) return;
+      const stEl = document.getElementById('room-relink-status');
+      if (stEl) stEl.textContent = 'Reenlazando señal P2P y medios de la sala...';
+      if (!peer || peer.destroyed) iniciarPeer();
+      else if (peer.disconnected) peer.reconnect();
+
+      if (!roomStream) {
+        try {
+          roomStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          const myVid = document.getElementById('my-room-video');
+          if (myVid) myVid.srcObject = roomStream;
+        } catch (e) {}
+      }
+
+      const peersToRelink = Array.from(new Set([...Object.keys(groupConns), ...Object.keys(groupCalls)]));
+      peersToRelink.forEach(peerId => {
+        if (!peer || peer.disconnected) return;
+        const c = peer.connect(peerId, { reliable: true });
+        c.on('open', () => { groupConns[peerId] = c; escucharDatos(c); });
+        if (roomStream) {
+          const call = peer.call(peerId, roomStream, { metadata: { roomId: currentRoomId, video: true } });
+          groupCalls[peerId] = call;
+          call.on('stream', rem => agregarVideoTileGrupal(peerId, rem));
+        }
+      });
+
+      if (stEl) stEl.textContent = `Estado de sala: Reenlazada (${peersToRelink.length} participantes verificados)`;
+    }
+
+    function agregarVideoTileGrupal(peerId, stream) {
+      let tile = document.getElementById(`tile-${peerId}`);
+      if (!tile) {
+        tile = document.createElement('div');
+        tile.className = 'video-tile';
+        tile.id = `tile-${peerId}`;
+        tile.innerHTML = `<video autoplay playsinline></video><div class="tile-label">📡 ${escapeHtml(peerId)}</div>`;
+        document.getElementById('room-videos').appendChild(tile);
+      }
+      const vid = tile.querySelector('video');
+      if (vid && vid.srcObject !== stream) vid.srcObject = stream;
+    }
+
+    function invitarEnSalaGrupal() {
+      if (!currentRoomId) return alert("Primero entra o crea una sala.");
+      const targetId = document.getElementById('room-invite-peer').value.trim().toUpperCase();
+      if (!targetId) return alert("Escribe el ID STAR-XXXXXX del participante a llamar.");
+      if (!peer || peer.disconnected) iniciarPeer();
+
+      const conn = peer.connect(targetId, { reliable: true });
+      conn.on('open', () => {
+        groupConns[targetId] = conn;
+        escucharDatos(conn);
+        conn.send({ type: 'ROOM_CHAT', roomId: currentRoomId, roomPass: currentRoomPass, item: {
+          id: Date.now(), sender: myNode.alias, senderId: myNode.id,
+          text: `Invitó a ${targetId} a la videollamada privada ${currentRoomId}`,
+          imgUrl: '', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), reactions: {}
+        }});
+      });
+
+      if (roomStream && peer) {
+        const call = peer.call(targetId, roomStream, { metadata: { roomId: currentRoomId, video: true } });
+        groupCalls[targetId] = call;
+        call.on('stream', rem => agregarVideoTileGrupal(targetId, rem));
+      }
+      document.getElementById('room-invite-peer').value = '';
+    }
+
+    function registrarMensajeSala(item) {
+      if (!currentRoomId) return;
+      if (!roomChats[currentRoomId]) roomChats[currentRoomId] = [];
+      if (roomChats[currentRoomId].some(x => x.id === item.id)) return;
+      roomChats[currentRoomId].push(item);
+      localStorage.setItem(STORAGE_KEYS.roomChats, JSON.stringify(roomChats));
+      renderSalaChat();
+    }
+
+    function enviarMensajeSalaPrivada(imgUrl = '', imgMediaKey = '') {
+      if (!currentRoomId) return;
+      const input = document.getElementById('room-msg-input');
+      const text = input.value.trim();
+      if (!text && !imgUrl) return;
+      const item = {
+        id: Date.now() + Math.floor(Math.random() * 100),
+        sender: myNode.alias, senderId: myNode.id,
+        text, imgUrl, mediaKey: imgMediaKey || '',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        reactions: {}
+      };
+      registrarMensajeSala(item);
+      starBus.postMessage({ kind: 'ROOM_CHAT', roomId: currentRoomId, roomPass: currentRoomPass, item });
+      Object.values(groupConns).forEach(c => {
+        if (c && c.open) c.send({ type: 'ROOM_CHAT', roomId: currentRoomId, roomPass: currentRoomPass, item });
+      });
+      input.value = '';
+    }
+
+    async function enviarImagenSalaPrivada(e) {
+      const f = e.target.files[0];
+      if (!f || !currentRoomId) return;
+      const mediaKey = await saveMediaToIDB(f);
+      const dataUrl = await fileToCompressedDataUrl(f, 700, 0.72);
+      enviarMensajeSalaPrivada(dataUrl, mediaKey || '');
+      e.target.value = '';
+    }
+
+function renderSalaChat() {
+      const box = document.getElementById('room-chat-feed');
+      if (!box || !currentRoomId) return;
+      const list = roomChats[currentRoomId] || [];
+      box.innerHTML = list.map(m => `
+        <div class="bubble ${m.senderId === myNode.id ? 'me' : ''}">
+          <div style="font-size:0.72rem; font-weight:700; color:var(--star-gold);">${escapeHtml(m.sender)} (${escapeHtml(m.senderId)})</div>
+          ${m.text ? `<div style="margin-top:2px;">${escapeHtml(m.text)}</div>` : ''}
+          ${m.imgUrl ? `<img src="${m.imgUrl}" data-idb="${m.mediaKey || ''}" style="width:100%; max-height:180px; object-fit:cover; border-radius:8px; margin-top:5px;">` : ''}
+          ${m.audioUrl ? `<audio controls src="${m.audioUrl}" data-idb="${m.mediaKey || ''}" style="width:100%; margin-top:5px;"></audio>` : ''}
+          ${renderReactionsHtml(m.reactions, 'reactRoomMsg', m.id)}
+          <div class="bubble-meta"><span>Sala ${escapeHtml(currentRoomId)}</span><span>${escapeHtml(m.time)}</span></div>
+        </div>
+      `).join('');
+      rehidratarMultimediaIDB(box);
+      box.scrollTop = box.scrollHeight;
     }
 
     function toggleMic() { roomStream?.getAudioTracks().forEach(t => t.enabled = !t.enabled); }
@@ -1444,23 +2645,49 @@ function confirmarGPS() {
     function copiarCodigoSala() { navigator.clipboard?.writeText(currentRoomId); alert(`Código ${currentRoomId} copiado.`); }
     function salirSala() {
       roomStream?.getTracks().forEach(t => t.stop());
+      Object.values(groupCalls).forEach(c => c.close());
+      groupCalls = {};
+      currentRoomId = null;
       document.getElementById('active-room-panel').style.display = 'none';
     }
 
-    function prepararMediaPublico(e) {
+    /* MURO + VIDEOS + MERCADO + CREADORES + REHIDRATACIÓN IDB */
+    function rehidratarMultimediaIDB(container) {
+      if (!container) return;
+      container.querySelectorAll('[data-idb]').forEach(async el => {
+        const key = el.getAttribute('data-idb');
+        if (!key) return;
+        const freshUrl = await loadMediaFromIDB(key);
+        if (freshUrl && el.getAttribute('src') !== freshUrl) el.setAttribute('src', freshUrl);
+      });
+    }
+
+    async function prepararMediaPublico(e) {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
       const imgs = files.filter(f => f.type.startsWith('image/')).slice(0, 3);
       const others = files.filter(f => !f.type.startsWith('image/')).slice(0, 1);
-      const selected = [...imgs, ...others];
-      pendingMedia.pubList = selected.map(f => ({ url: URL.createObjectURL(f), type: f.type, name: f.name }));
-      document.getElementById('pub-media-preview').textContent = `Seleccionados (${pendingMedia.pubList.length}): ${pendingMedia.pubList.map(x => x.name).join(', ')}`;
+      const chosen = [...imgs, ...others];
+
+      pendingMedia.pubList = [];
+      for (const f of chosen) {
+        const mediaKey = await saveMediaToIDB(f);
+        const url = f.type.startsWith('image/') && f.size < 2500000
+          ? await fileToCompressedDataUrl(f, 680, 0.72)
+          : URL.createObjectURL(f);
+        pendingMedia.pubList.push({ url, mediaKey: mediaKey || '', type: f.type, name: f.name });
+      }
+      document.getElementById('pub-media-preview').textContent = `Listos (${pendingMedia.pubList.length}): ${pendingMedia.pubList.map(x => x.name).join(', ')}`;
     }
 
-    function prepararMedia(e, key) {
+    async function prepararMedia(e, key) {
       const f = e.target.files[0];
       if (!f) return;
-      pendingMedia[key] = { url: URL.createObjectURL(f), type: f.type, name: f.name };
+      const mediaKey = await saveMediaToIDB(f);
+      const url = f.type.startsWith('image/') && f.size < 2500000
+        ? await fileToCompressedDataUrl(f, 680, 0.72)
+        : URL.createObjectURL(f);
+      pendingMedia[key] = { url, mediaKey: mediaKey || '', type: f.type, name: f.name };
       alert(`Archivo "${f.name}" listo.`);
     }
 
@@ -1471,46 +2698,41 @@ function confirmarGPS() {
       let html = '';
       if (imgs.length > 0) {
         if (imgs.length === 3) {
-          html += `<div class="three-img-grid">${imgs.map(im => `<img src="${im.url}" alt="${im.name}">`).join('')}</div>`;
+          html += `<div class="three-img-grid">${imgs.map(im => `<img src="${im.url}" data-idb="${im.mediaKey || ''}" alt="${escapeHtml(im.name)}">`).join('')}</div>`;
         } else {
-          html += `<div class="horizontal-swipe-row" style="margin-top:7px;">${imgs.map(im => `<img src="${im.url}" alt="${im.name}" style="flex:0 0 85%; height:180px; object-fit:cover; border-radius:8px; scroll-snap-align:start;">`).join('')}</div>`;
+          html += `<div class="horizontal-swipe-row" style="margin-top:7px;">${imgs.map(im => `<img src="${im.url}" data-idb="${im.mediaKey || ''}" alt="${escapeHtml(im.name)}" style="flex:0 0 85%; height:180px; object-fit:cover; border-radius:8px; scroll-snap-align:start;">`).join('')}</div>`;
         }
       }
       nonImgs.forEach(m => {
-        if (m.type.startsWith('audio/')) html += `<audio controls src="${m.url}" style="width:100%; margin-top:7px;"></audio>`;
-        if (m.type.startsWith('video/')) html += `<video controls src="${m.url}" style="width:100%; border-radius:8px; margin-top:7px; max-height:210px; background:#000;"></video>`;
+        if (m.type.startsWith('audio/')) html += `<audio controls src="${m.url}" data-idb="${m.mediaKey || ''}" style="width:100%; margin-top:7px;"></audio>`;
+        if (m.type.startsWith('video/')) html += `<video controls playsinline preload="metadata" src="${m.url}" data-idb="${m.mediaKey || ''}" style="width:100%; border-radius:8px; margin-top:7px; max-height:210px; background:#000;"></video>`;
       });
       return html;
     }
 
     function renderMediaHtml(m) {
       if (!m) return '';
-      if (m.type.startsWith('image/')) return `<img src="${m.url}" style="width:100%; border-radius:8px; margin-top:7px; max-height:230px; object-fit:cover;">`;
-      if (m.type.startsWith('audio/')) return `<audio controls src="${m.url}" style="width:100%; margin-top:7px;"></audio>`;
-      if (m.type.startsWith('video/')) return `<video controls src="${m.url}" style="width:100%; border-radius:8px; margin-top:7px;"></video>`;
+      if (m.type.startsWith('image/')) return `<img src="${m.url}" data-idb="${m.mediaKey || ''}" style="width:100%; border-radius:8px; margin-top:7px; max-height:220px; object-fit:cover;">`;
+      if (m.type.startsWith('audio/')) return `<audio controls src="${m.url}" data-idb="${m.mediaKey || ''}" style="width:100%; margin-top:7px;"></audio>`;
+      if (m.type.startsWith('video/')) return `<video controls playsinline preload="metadata" src="${m.url}" data-idb="${m.mediaKey || ''}" style="width:100%; border-radius:8px; margin-top:7px; max-height:210px; background:#000;"></video>`;
       return '';
     }
 
     function construirEnlacePublicacion(anchorId) {
-      const base = `${window.location.origin}${window.location.pathname}`;
-      return `${base}#${anchorId}`;
+      return `${window.location.origin}${window.location.pathname}#${anchorId}`;
     }
 
     function notificarDedicatoria(destinatario, autor, postUrl, extracto) {
       if (!destinatario) return;
       const msg = `${autor} te dedicó o te mencionó: "${extracto.slice(0, 60)}"`;
-      pushNotificacion('⭐ Dedicatoria / Mención', `Para: ${destinatario}`, msg, postUrl);
-      if (activeConn && activeConn.open) {
-        activeConn.send({
-          type: 'DEDICATE_ALERT',
-          title: `⭐ ${autor} te dedicó o te mencionó`,
-          body: `Destinatario: ${destinatario} • ${extracto.slice(0, 60)}`,
-          postUrl
-        });
+      pushNotificacion('⭐ Dedicatoria', `Para: ${destinatario}`, msg, postUrl);
+      const idMatch = destinatario.match(/STAR-[A-Z0-9]{6}/i);
+      if (idMatch) {
+        starBus.postMessage({ kind: 'DEDICATE', from: myNode.id, to: idMatch[0].toUpperCase(), title: `⭐ ${autor} te dedicó`, body: msg, postUrl });
       }
     }
 
-function publicarOrbita() {
+    function publicarOrbita() {
       const txt = prompt("✨ Pulso rápido en Órbita Estelar (24h):");
       if (!txt) return;
       orbits.unshift({ author: myNode.alias, text: txt, expires: Date.now() + 86400000 });
@@ -1522,7 +2744,7 @@ function publicarOrbita() {
       orbits = orbits.filter(o => o.expires > Date.now());
       localStorage.setItem(STORAGE_KEYS.orbits, JSON.stringify(orbits));
       document.getElementById('orbit-list').innerHTML = orbits.length ? orbits.map(o => `
-        <div class="orbit-pill"><div style="font-size:0.74rem; font-weight:700; color:var(--star-gold);">⭐ ${o.author}</div><div style="font-size:0.8rem; margin-top:3px;">${o.text}</div></div>
+        <div class="orbit-pill"><div style="font-size:0.74rem; font-weight:700; color:var(--star-gold);">⭐ ${escapeHtml(o.author)}</div><div style="font-size:0.8rem; margin-top:3px;">${escapeHtml(o.text)}</div></div>
       `).join('') : `<div style="font-size:0.78rem; color:var(--text-muted);">Sin pulsos activos.</div>`;
     }
 
@@ -1530,16 +2752,24 @@ function publicarOrbita() {
       const type = document.getElementById('pub-type').value;
       const dedicateTo = document.getElementById('pub-dedicate').value.trim();
       const text = document.getElementById('pub-text').value.trim();
-      if (!text && !pendingMedia.pubList.length) return;
+      const mediaUrl = document.getElementById('pub-media-url').value.trim();
+
+      const list = [...pendingMedia.pubList];
+      if (mediaUrl) {
+        const isVid = /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) || type.includes('Video:');
+        list.push({ url: mediaUrl, mediaKey: '', type: isVid ? 'video/mp4' : 'image/jpeg', name: 'Enlace Media' });
+      }
+
+      if (!text && !list.length) return alert("Escribe algo o agrega imagen/video.");
 
       const id = Date.now();
       const postUrl = construirEnlacePublicacion(`pub-${id}`);
-      const isVideoSection = type.includes('Video:') || pendingMedia.pubList.some(m => m.type.startsWith('video/'));
+      const isVideoSection = type.includes('Video:') || list.some(m => m.type.startsWith('video/'));
 
       publicPosts.unshift({
-        id, author: myNode.alias, authorId: myNode.id, authorBio: myNode.bio, authorAvatar: myNode.avatar,
+        id, author: myNode.alias, authorId: myNode.id,
         type, category: isVideoSection ? 'videos' : 'muro',
-        dedicateTo, text, postUrl, mediaList: [...pendingMedia.pubList], likes: 0,
+        dedicateTo, text, postUrl, mediaList: list, likes: 0, reactions: {},
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       });
       localStorage.setItem(STORAGE_KEYS.pub, JSON.stringify(publicPosts));
@@ -1547,18 +2777,21 @@ function publicarOrbita() {
 
       document.getElementById('pub-text').value = '';
       document.getElementById('pub-dedicate').value = '';
+      document.getElementById('pub-media-url').value = '';
       document.getElementById('pub-media-preview').textContent = '';
       pendingMedia.pubList = [];
       renderPublico();
+      actualizarResumenAlmacenamiento();
     }
 
     function eliminarItem(collection, id) {
-      if (!confirm("¿Eliminar este elemento guardado localmente?")) return;
+      if (!confirm("¿Eliminar este elemento?")) return;
       if (collection === 'pub') {
         publicPosts = publicPosts.filter(i => i.id !== id);
         localStorage.setItem(STORAGE_KEYS.pub, JSON.stringify(publicPosts));
         renderPublico();
       } else if (collection === 'mkt') {
+        if (editingProductId === id) cancelarEdicionProducto();
         marketItems = marketItems.filter(i => i.id !== id);
         localStorage.setItem(STORAGE_KEYS.mkt, JSON.stringify(marketItems));
         renderMercado();
@@ -1567,53 +2800,120 @@ function publicarOrbita() {
         localStorage.setItem(STORAGE_KEYS.crea, JSON.stringify(creatorPosts));
         renderCreadores();
       }
+      actualizarResumenAlmacenamiento();
     }
 
-    function copiarEnlace(url) {
-      navigator.clipboard?.writeText(url);
-      alert(`Enlace de publicación copiado:\n${url}`);
+    function renderSharePlatformsHtml(kind, id, shareText, shareUrl) {
+      const safeText = String(shareText || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      const safeUrl = String(shareUrl || window.location.href).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const waCall = kind === 'pub'
+        ? `compartirPublicacionPorWhatsApp(${id})`
+        : kind === 'mkt'
+          ? `compartirProductoPorWhatsApp(${id})`
+          : `compartirCreadorPorWhatsApp(${id})`;
+
+      return `
+        <div class="post-actions">
+          <button class="act-btn wa" onclick="${waCall}">💬 WhatsApp</button>
+          <button class="act-btn" onclick="compartirEnPlataforma('fb', '${safeText}', '${safeUrl}')">📘 FB</button>
+          <button class="act-btn" onclick="compartirEnPlataforma('x', '${safeText}', '${safeUrl}')">𝕏</button>
+          <button class="act-btn" onclick="compartirEnPlataforma('tg', '${safeText}', '${safeUrl}')">✈️ TG</button>
+          <button class="act-btn" onclick="compartirEnPlataforma('native', '${safeText}', '${safeUrl}')">📤 Más/IG/TT</button>
+        </div>
+      `;
     }
 
-    function renderPublico() {
-      const visible = publicPosts.filter(p => !blockedNodes.includes(p.authorId));
+function renderPublico(specificContactId = null) {
+      const filterMode = document.getElementById('muro-filter')?.value || 'all';
+      const contactIds = contacts.map(c => c.id.toUpperCase());
+
+      let visible = publicPosts.filter(p => !blockedNodes.includes(p.authorId));
+      if (specificContactId) {
+        visible = visible.filter(p => p.authorId.toUpperCase() === specificContactId.toUpperCase());
+      } else if (filterMode === 'contacts') {
+        visible = visible.filter(p => contactIds.includes(p.authorId.toUpperCase()) || p.authorId === myNode?.id);
+      } else if (filterMode === 'mine') {
+        visible = visible.filter(p => p.authorId === myNode?.id);
+      }
+
       const muroPosts = visible.filter(p => p.category !== 'videos');
       const videoPosts = visible.filter(p => p.category === 'videos');
 
-      document.getElementById('public-muro-feed').innerHTML = muroPosts.length ? muroPosts.map(p => `
-        <div class="item-card" id="pub-${p.id}">
-          <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-bottom:5px;">
-            <span style="color:var(--cyan); font-weight:700;">${p.type}</span>
-            <span style="color:var(--text-muted);">${p.time}</span>
+      const muroBox = document.getElementById('public-muro-feed');
+      muroBox.innerHTML = muroPosts.length ? muroPosts.map(p => {
+        const isContact = contactIds.includes(p.authorId.toUpperCase());
+        const shareSummary = `${p.type} por ${p.author}: ${p.text || ''}`;
+        return `
+          <div class="item-card" id="pub-${p.id}">
+            <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-bottom:5px;">
+              <span style="color:var(--cyan); font-weight:700;">${escapeHtml(p.type)} ${isContact ? '• 📇 Contacto' : ''}</span>
+              <span style="color:var(--text-muted);">${escapeHtml(p.time)}</span>
+            </div>
+            <div style="font-weight:700; font-size:0.83rem; color:var(--star-gold); margin-bottom:4px;">⭐ ${escapeHtml(p.author)} (${escapeHtml(p.authorId)})</div>
+            ${p.dedicateTo ? `<div class="dedicate-pill">🎁 Dedicado / Mencionado a: ${escapeHtml(p.dedicateTo)}</div>` : ''}
+            <p style="font-size:0.92rem; line-height:1.4;">${escapeHtml(p.text)}</p>
+            ${renderPublicMediaHtml(p.mediaList)}
+            ${renderReactionsHtml(p.reactions, 'reactPublicPost', p.id)}
+            <div class="post-link-box">🔗 <a href="${escapeHtml(p.postUrl)}" style="color:var(--cyan);">${escapeHtml(p.postUrl)}</a></div>
+            ${renderSharePlatformsHtml('pub', p.id, shareSummary, p.postUrl)}
+            <div class="post-actions">
+              <button class="act-btn" onclick="likeItem('pub', ${p.id})">❤️ (${p.likes})</button>
+              <button class="act-btn" style="color:var(--purple);" onclick="enviarPublicacionASalaPrivada('pub', ${p.id})">🔐 A Sala</button>
+              <button class="act-btn" onclick="guardarRapidoContacto('${escapeHtml(p.author).replace(/'/g, "\\'")}', '${p.authorId}')">📇 Guardar</button>
+              <button class="act-btn" style="color:var(--accent);" onclick="irChatPrivado('${p.authorId}', '${escapeHtml(p.postUrl)}')">💬 1a1</button>
+              <button class="act-btn" style="color:var(--red);" onclick="bloquearNodoPorId('${p.authorId}')">🚫</button>
+              <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('pub', ${p.id})">🗑️</button>
+            </div>
           </div>
-          <div style="font-weight:700; font-size:0.83rem; color:var(--star-gold); margin-bottom:4px;">⭐ ${p.author} (${p.authorId})</div>
-          ${p.dedicateTo ? `<div class="dedicate-pill">🎁 Dedicado / Mencionado a: ${p.dedicateTo}</div>` : ''}
-          <p style="font-size:0.92rem; line-height:1.4;">${p.text}</p>
-          ${renderPublicMediaHtml(p.mediaList)}
-          <div class="post-link-box">🔗 Enlace: <a href="${p.postUrl}" style="color:var(--cyan);">${p.postUrl}</a></div>
-          <div class="post-actions">
-            <button class="act-btn" onclick="likeItem('pub', ${p.id})">❤️ (${p.likes})</button>
-            <button class="act-btn" onclick="copiarEnlace('${p.postUrl}')">📋 Enlace</button>
-            <button class="act-btn" onclick="guardarRapidoContacto('${p.author.replace(/'/g, "\\'")}', '${p.authorId}', '${(p.authorBio || '').replace(/'/g, "\\'")}', ${p.authorAvatar ? `'${p.authorAvatar}'` : 'null'})">📇 Perfil</button>
-            <button class="act-btn" style="color:var(--accent);" onclick="irChatPrivado('${p.authorId}')">💬 1 a 1</button>
-            <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('pub', ${p.id})">🗑️</button>
-          </div>
-        </div>
-      `).join('') : `<div class="card-box" style="font-size:0.8rem; color:var(--text-muted);">Aún no hay publicaciones en el muro.</div>`;
+        `;
+      }).join('') : `<div class="card-box" style="font-size:0.8rem; color:var(--text-muted);">No hay publicaciones en este filtro del muro.</div>`;
 
-      document.getElementById('public-videos-feed').innerHTML = videoPosts.length ? videoPosts.map(p => `
-        <div class="item-card swipe-card" id="pub-${p.id}">
-          <div style="font-size:0.74rem; color:var(--purple); font-weight:700; margin-bottom:4px;">${p.type}</div>
-          <div style="font-weight:700; font-size:0.84rem; color:var(--star-gold);">⭐ ${p.author}</div>
-          ${p.dedicateTo ? `<div class="dedicate-pill">🎁 Para: ${p.dedicateTo}</div>` : ''}
-          <p style="font-size:0.86rem; margin-top:3px;">${p.text}</p>
-          ${renderPublicMediaHtml(p.mediaList)}
-          <div class="post-actions">
-            <button class="act-btn" onclick="likeItem('pub', ${p.id})">❤️ (${p.likes})</button>
-            <button class="act-btn" onclick="copiarEnlace('${p.postUrl}')">📋 Enlace</button>
-            <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('pub', ${p.id})">🗑️</button>
+      const vidBox = document.getElementById('public-videos-feed');
+      vidBox.innerHTML = videoPosts.length ? videoPosts.map(p => {
+        const shareSummary = `${p.type}: ${p.text || p.author}`;
+        return `
+          <div class="item-card swipe-card" id="pub-${p.id}">
+            <div style="font-size:0.74rem; color:var(--purple); font-weight:700; margin-bottom:4px;">${escapeHtml(p.type)}</div>
+            <div style="font-weight:700; font-size:0.84rem; color:var(--star-gold);">⭐ ${escapeHtml(p.author)}</div>
+            ${p.dedicateTo ? `<div class="dedicate-pill">🎁 Para: ${escapeHtml(p.dedicateTo)}</div>` : ''}
+            <p style="font-size:0.86rem; margin-top:3px;">${escapeHtml(p.text)}</p>
+            ${renderPublicMediaHtml(p.mediaList)}
+            ${renderReactionsHtml(p.reactions, 'reactPublicPost', p.id)}
+            ${renderSharePlatformsHtml('pub', p.id, shareSummary, p.postUrl)}
+            <div class="post-actions">
+              <button class="act-btn" style="color:var(--purple);" onclick="enviarPublicacionASalaPrivada('pub', ${p.id})">🔐 A Sala</button>
+              <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('pub', ${p.id})">🗑️</button>
+            </div>
           </div>
-        </div>
-      `).join('') : `<div class="card-box" style="font-size:0.8rem; color:var(--text-muted); width:100%;">Publica una película o video corto para deslizar aquí.</div>`;
+        `;
+      }).join('') : `<div class="card-box" style="font-size:0.8rem; color:var(--text-muted); width:100%;">Publica una película o video corto para deslizar aquí.</div>`;
+
+      rehidratarMultimediaIDB(muroBox);
+      rehidratarMultimediaIDB(vidBox);
+    }
+
+    function iniciarEdicionProducto(id) {
+      const m = marketItems.find(x => x.id === id);
+      if (!m) return;
+      editingProductId = id;
+      document.getElementById('prod-form-title').textContent = '✏️ Editando Producto o Servicio';
+      document.getElementById('prod-title').value = m.title || '';
+      document.getElementById('prod-price').value = m.price || '';
+      document.getElementById('prod-cat').value = m.cat || 'Hogar y Utilidad';
+      document.getElementById('prod-desc').value = m.desc || '';
+      document.getElementById('prod-submit-btn').textContent = '💾 Guardar Cambios';
+      document.getElementById('prod-cancel-edit-btn').style.display = 'inline-flex';
+    }
+
+    function cancelarEdicionProducto() {
+      editingProductId = null;
+      pendingMedia.prod = null;
+      document.getElementById('prod-form-title').textContent = '🛍️ Agregar Producto o Servicio al Catálogo';
+      document.getElementById('prod-title').value = '';
+      document.getElementById('prod-price').value = '';
+      document.getElementById('prod-desc').value = '';
+      document.getElementById('prod-submit-btn').textContent = 'Publicar en Catálogo';
+      document.getElementById('prod-cancel-edit-btn').style.display = 'none';
     }
 
     function publicarProducto() {
@@ -1621,45 +2921,81 @@ function publicarOrbita() {
       const price = document.getElementById('prod-price').value.trim();
       const cat = document.getElementById('prod-cat').value;
       const desc = document.getElementById('prod-desc').value.trim();
-      if (!title || !price) return alert("Indica nombre y precio del producto.");
-      marketItems.unshift({ id: Date.now(), seller: myNode.alias, sellerId: myNode.id, title, price, cat, desc, media: pendingMedia.prod });
+      if (!title || !price) return alert("Indica nombre y precio.");
+
+      if (editingProductId !== null) {
+        const idx = marketItems.findIndex(x => x.id === editingProductId);
+        if (idx >= 0) {
+          marketItems[idx] = {
+            ...marketItems[idx],
+            title, price, cat, desc,
+            media: pendingMedia.prod || marketItems[idx].media || null
+          };
+        }
+        cancelarEdicionProducto();
+      } else {
+        marketItems.unshift({ id: Date.now(), seller: myNode.alias, sellerId: myNode.id, title, price, cat, desc, media: pendingMedia.prod });
+        document.getElementById('prod-title').value = '';
+        document.getElementById('prod-price').value = '';
+        document.getElementById('prod-desc').value = '';
+        pendingMedia.prod = null;
+      }
+
       localStorage.setItem(STORAGE_KEYS.mkt, JSON.stringify(marketItems));
-      document.getElementById('prod-title').value = ''; document.getElementById('prod-price').value = ''; document.getElementById('prod-desc').value = '';
-      pendingMedia.prod = null;
       renderMercado();
+      actualizarResumenAlmacenamiento();
     }
 
     function renderMercado() {
-      document.getElementById('market-feed').innerHTML = marketItems.filter(m => !blockedNodes.includes(m.sellerId)).map(m => `
-        <div class="item-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-            <span class="badge-tag" style="background:rgba(0,230,118,0.12); color:var(--green);">🏷️ ${m.cat}</span>
-            <span style="font-weight:800; color:var(--star-gold); font-size:1rem;">${m.price}</span>
+      const list = obtenerItemsCatalogoFiltrados();
+      const badge = document.getElementById('catalog-count-badge');
+      if (badge) badge.textContent = `${list.length} ítems`;
+
+      const box = document.getElementById('market-feed');
+      box.innerHTML = list.map(m => {
+        const shareSummary = `${m.title} (${m.price}) - ${m.desc || ''}`;
+        return `
+          <div class="item-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <span class="badge-tag" style="background:rgba(0,230,118,0.12); color:var(--green);">🏷️ ${escapeHtml(m.cat)}</span>
+              <span style="font-weight:800; color:var(--star-gold); font-size:1rem;">${escapeHtml(m.price)}</span>
+            </div>
+            <div style="font-weight:700; font-size:0.98rem; margin-bottom:3px;">${escapeHtml(m.title)}</div>
+            <p style="font-size:0.88rem; line-height:1.4;">${escapeHtml(m.desc)}</p>
+            ${renderMediaHtml(m.media)}
+            ${renderSharePlatformsHtml('mkt', m.id, shareSummary, construirEnlaceCatalogo())}
+            <div class="post-actions">
+              <button class="act-btn" style="color:var(--green); font-weight:700;" onclick="irChatPrivado('${m.sellerId}', 'Hola, me interesa: ${escapeHtml(m.title).replace(/'/g, "\\'")}')">🛒 Contactar</button>
+              <button class="act-btn" style="color:var(--cyan);" onclick="iniciarEdicionProducto(${m.id})">✏️ Editar</button>
+              <button class="act-btn" onclick="guardarRapidoContacto('${escapeHtml(m.seller).replace(/'/g, "\\'")}', '${m.sellerId}')">📇 Guardar</button>
+              <button class="act-btn" style="color:var(--red);" onclick="bloquearNodoPorId('${m.sellerId}')">🚫</button>
+              <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('mkt', ${m.id})">🗑️ Borrar</button>
+            </div>
           </div>
-          <div style="font-weight:700; font-size:0.98rem; margin-bottom:3px;">${m.title}</div>
-          <p style="font-size:0.88rem; line-height:1.4;">${m.desc}</p>
-          ${renderMediaHtml(m.media)}
-          <div class="post-actions">
-            <button class="act-btn" style="color:var(--green); font-weight:700;" onclick="irChatPrivado('${m.sellerId}', 'Hola, me interesa: ${m.title}')">🛒 Contactar 1 a 1</button>
-            <button class="act-btn" onclick="guardarRapidoContacto('${m.seller.replace(/'/g, "\\'")}', '${m.sellerId}')">📇 Perfil</button>
-            <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('mkt', ${m.id})">🗑️ Borrar</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+      rehidratarMultimediaIDB(box);
     }
 
-function publicarContenidoCreador() {
+    function publicarContenidoCreador() {
       const title = document.getElementById('crea-title').value.trim();
       const format = document.getElementById('crea-format').value;
       const dedicateTo = document.getElementById('crea-dedicate').value.trim();
       const desc = document.getElementById('crea-desc').value.trim();
+      const mediaUrl = document.getElementById('crea-media-url').value.trim();
       if (!title) return alert("Escribe el título de tu obra.");
+
+      let media = pendingMedia.crea;
+      if (!media && mediaUrl) {
+        const isVid = /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) || format.includes('Video');
+        media = { url: mediaUrl, mediaKey: '', type: isVid ? 'video/mp4' : 'audio/mpeg', name: title };
+      }
 
       const id = Date.now();
       const postUrl = construirEnlacePublicacion(`crea-${id}`);
       creatorPosts.unshift({
         id, creator: myNode.alias, creatorId: myNode.id, title, format, dedicateTo, desc, postUrl,
-        media: pendingMedia.crea, supports: 0
+        media, supports: 0, reactions: {}
       });
       localStorage.setItem(STORAGE_KEYS.crea, JSON.stringify(creatorPosts));
       if (dedicateTo) notificarDedicatoria(dedicateTo, myNode.alias, postUrl, title);
@@ -1667,33 +3003,42 @@ function publicarContenidoCreador() {
       document.getElementById('crea-title').value = '';
       document.getElementById('crea-dedicate').value = '';
       document.getElementById('crea-desc').value = '';
+      document.getElementById('crea-media-url').value = '';
       pendingMedia.crea = null;
       renderCreadores();
     }
 
     function renderCreadores() {
-      document.getElementById('creators-feed').innerHTML = creatorPosts.filter(c => !blockedNodes.includes(c.creatorId)).map(c => `
-        <div class="item-card" id="crea-${c.id}">
-          <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-bottom:5px;">
-            <span style="color:var(--purple); font-weight:700;">${c.format}</span>
-            <span style="color:var(--text-muted);">© ${c.creator}</span>
+      const box = document.getElementById('creators-feed');
+      box.innerHTML = creatorPosts.filter(c => !blockedNodes.includes(c.creatorId)).map(c => {
+        const shareSummary = `${c.title} (${c.format}) por ${c.creator}`;
+        return `
+          <div class="item-card" id="crea-${c.id}">
+            <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-bottom:5px;">
+              <span style="color:var(--purple); font-weight:700;">${escapeHtml(c.format)}</span>
+              <span style="color:var(--text-muted);">© ${escapeHtml(c.creator)}</span>
+            </div>
+            <div style="font-weight:800; font-size:1rem; color:var(--star-gold); margin-bottom:4px;">${escapeHtml(c.title)}</div>
+            ${c.dedicateTo ? `<div class="dedicate-pill">🎁 Dedicado / Mencionado a: ${escapeHtml(c.dedicateTo)}</div>` : ''}
+            <p style="font-size:0.9rem; line-height:1.45;">${escapeHtml(c.desc)}</p>
+            ${renderMediaHtml(c.media)}
+            ${renderReactionsHtml(c.reactions, 'reactCreatorPost', c.id)}
+            <div class="post-link-box">🔗 <a href="${escapeHtml(c.postUrl)}" style="color:var(--cyan);">${escapeHtml(c.postUrl)}</a></div>
+            ${renderSharePlatformsHtml('crea', c.id, shareSummary, c.postUrl)}
+            <div class="post-actions">
+              <button class="act-btn" style="color:var(--purple);" onclick="likeItem('crea', ${c.id})">⭐ Apoyar (${c.supports})</button>
+              <button class="act-btn" style="color:var(--cyan);" onclick="enviarPublicacionASalaPrivada('crea', ${c.id})">🔐 A Sala</button>
+              <button class="act-btn" onclick="guardarRapidoContacto('${escapeHtml(c.creator).replace(/'/g, "\\'")}', '${c.creatorId}')">📇 Guardar</button>
+              <button class="act-btn" style="color:var(--red);" onclick="bloquearNodoPorId('${c.creatorId}')">🚫</button>
+              <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('crea', ${c.id})">🗑️</button>
+            </div>
           </div>
-          <div style="font-weight:800; font-size:1rem; color:var(--star-gold); margin-bottom:4px;">${c.title}</div>
-          ${c.dedicateTo ? `<div class="dedicate-pill">🎁 Dedicado / Mencionado a: ${c.dedicateTo}</div>` : ''}
-          <p style="font-size:0.9rem; line-height:1.45;">${c.desc}</p>
-          ${renderMediaHtml(c.media)}
-          <div class="post-link-box">🔗 Enlace: <a href="${c.postUrl}" style="color:var(--cyan);">${c.postUrl}</a></div>
-          <div class="post-actions">
-            <button class="act-btn" style="color:var(--purple);" onclick="likeItem('crea', ${c.id})">⭐ Apoyar (${c.supports})</button>
-            <button class="act-btn" onclick="copiarEnlace('${c.postUrl}')">📋 Enlace</button>
-            <button class="act-btn" onclick="guardarRapidoContacto('${c.creator.replace(/'/g, "\\'")}', '${c.creatorId}')">📇 Perfil</button>
-            <button class="act-btn" style="color:var(--red);" onclick="eliminarItem('crea', ${c.id})">🗑️</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+      rehidratarMultimediaIDB(box);
     }
 
-    function likeItem(type, id) {
+function likeItem(type, id) {
       if (type === 'pub') {
         const x = publicPosts.find(i => i.id === id);
         if (x) { x.likes++; localStorage.setItem(STORAGE_KEYS.pub, JSON.stringify(publicPosts)); renderPublico(); }
@@ -1710,11 +3055,94 @@ function publicarContenidoCreador() {
       cambiarVista('private', chatBtn);
     }
 
+    /* ENTRETENIMIENTO CON APIS PÚBLICAS GRATUITAS */
     function switchFunTab(sub, btn) {
-      ['games', 'movies', 'youtube', 'localmedia'].forEach(s => document.getElementById(`fun-${s}`).style.display = 'none');
+      ['tv', 'musicvideo', 'youtube', 'games', 'localmedia'].forEach(s => document.getElementById(`fun-${s}`).style.display = 'none');
       document.querySelectorAll('#tab-fun .fun-tabs .chip').forEach(c => c.classList.remove('active'));
       document.getElementById(`fun-${sub}`).style.display = 'block';
       btn.classList.add('active');
+    }
+
+    async function buscarTVGratis() {
+      const q = document.getElementById('tv-query').value.trim() || 'News';
+      const box = document.getElementById('tv-results');
+      box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">Cargando TVMaze...</div>`;
+      try {
+        const res = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        box.innerHTML = items.slice(0, 10).map(it => {
+          const s = it.show;
+          const img = s.image?.medium || 'https://via.placeholder.com/160x160/0f1626/ffd166?text=TV';
+          const summaryClean = (s.summary || 'Programa de TV disponible en catálogo público.').replace(/<[^>]*>/g, '').slice(0, 160);
+          return `
+            <div class="media-api-card" onclick="mostrarDetalleTV('${escapeHtml(s.name).replace(/'/g, "\\'")}', '${escapeHtml(s.network?.name || s.webChannel?.name || 'TV Libre').replace(/'/g, "\\'")}', '${escapeHtml(summaryClean).replace(/'/g, "\\'")}', '${escapeHtml(s.officialSite || s.url || '')}')">
+              <img src="${escapeHtml(img)}" alt="${escapeHtml(s.name)}">
+              <div style="padding:7px;">
+                <div style="font-weight:700; font-size:0.8rem;">${escapeHtml(s.name)}</div>
+                <div style="font-size:0.7rem; color:var(--star-gold);">${escapeHtml(s.network?.name || s.webChannel?.name || 'TV')}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        box.innerHTML = `<div style="font-size:0.8rem; color:var(--red);">Sin conexión para TVMaze.</div>`;
+      }
+    }
+
+    function mostrarDetalleTV(name, canal, sinopsis, enlace) {
+      document.getElementById('tv-detail-box').innerHTML = `
+        <div class="item-card" style="padding:9px;">
+          <div style="font-weight:800; color:var(--star-gold);">📺 ${escapeHtml(name)} (${escapeHtml(canal)})</div>
+          <p style="margin-top:4px; color:var(--text-main);">${escapeHtml(sinopsis)}...</p>
+          ${enlace ? `<div style="margin-top:6px;"><a href="${escapeHtml(enlace)}" target="_blank" style="color:var(--cyan);">Abrir ficha / canal oficial ↗</a></div>` : ''}
+        </div>
+      `;
+    }
+
+    async function buscarMediaGratis() {
+      const q = document.getElementById('itunes-query').value.trim() || 'Coldplay';
+      const box = document.getElementById('itunes-results');
+      box.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted);">Buscando clips y música...</div>`;
+      try {
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&limit=10`);
+        const data = await res.json();
+        const results = (data.results || []).filter(r => r.previewUrl);
+        box.innerHTML = results.map(r => {
+          const art = (r.artworkUrl100 || '').replace('100x100', '300x300');
+          const isVid = r.kind === 'music-video' || (r.previewUrl || '').includes('.m4v');
+          return `
+            <div class="media-api-card" onclick="reproducirPreviewAPI('${escapeHtml(r.previewUrl)}', ${isVid}, '${escapeHtml(r.trackName || r.collectionName || 'Media').replace(/'/g, "\\'")}', '${escapeHtml(r.artistName || '').replace(/'/g, "\\'")}')">
+              <img src="${escapeHtml(art || 'https://via.placeholder.com/160x160/0f1626/00d2ff?text=Media')}" alt="${escapeHtml(r.trackName || 'Media')}">
+              <div style="padding:7px;">
+                <div style="font-weight:700; font-size:0.78rem;">${escapeHtml(r.trackName || r.collectionName || 'Pista')}</div>
+                <div style="font-size:0.7rem; color:var(--cyan);">${isVid ? '🎬 Video Clip' : '🎵 Audio'} • ${escapeHtml(r.artistName || '')}</div>
+              </div>
+            </div>
+          `;
+        }).join('') || `<div style="font-size:0.8rem;">Sin muestras multimedia para "${escapeHtml(q)}".</div>`;
+      } catch (e) {
+        box.innerHTML = `<div style="font-size:0.8rem; color:var(--red);">Error al consultar multimedia pública.</div>`;
+      }
+    }
+
+    function reproducirPreviewAPI(url, isVid, title, artist) {
+      document.getElementById('itunes-player-box').innerHTML = `
+        <div style="font-size:0.82rem; font-weight:700; color:var(--star-gold); margin-bottom:5px;">${isVid ? '🎬' : '🎵'} ${escapeHtml(title)} — ${escapeHtml(artist)}</div>
+        ${isVid
+          ? `<video controls autoplay playsinline src="${escapeHtml(url)}" style="width:100%; max-height:220px; border-radius:10px; background:#000;"></video>`
+          : `<audio controls autoplay playsinline src="${escapeHtml(url)}" style="width:100%;"></audio>`}
+      `;
+    }
+
+    function cargarVideoYouTube() {
+      const raw = document.getElementById('yt-url-input').value.trim();
+      if (!raw) return;
+      const match = raw.match(/(?:v=|\/embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      cargarYouTubePorId(match ? match[1] : raw);
+    }
+
+    function cargarYouTubePorId(id) {
+      document.getElementById('yt-player').src = `https://www.youtube.com/embed/${encodeURIComponent(id)}`;
     }
 
     function selectGame(g, btn) {
@@ -1783,67 +3211,27 @@ function publicarContenidoCreador() {
           card.textContent = card.dataset.icon;
           flipped.push(card);
           if (flipped.length === 2) {
-            if (flipped[0].dataset.icon === flipped[1].dataset.icon) {
-              flipped = [];
-            } else {
-              setTimeout(() => { flipped.forEach(c => c.textContent = '❓'); flipped = []; }, 650);
-            }
+            if (flipped[0].dataset.icon === flipped[1].dataset.icon) flipped = [];
+            else setTimeout(() => { flipped.forEach(c => c.textContent = '❓'); flipped = []; }, 650);
           }
         };
       });
     }
 
-    async function buscarPeliculasAPI() {
-      const q = document.getElementById('movie-query').value.trim() || 'Star';
-      const grid = document.getElementById('movie-results');
-      grid.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted);">Consultando catálogo...</div>`;
-      try {
-        const res = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        grid.innerHTML = data.slice(0, 8).map(item => {
-          const s = item.show;
-          const img = s.image?.medium || 'https://via.placeholder.com/210x295/0f1626/ffd166?text=Star+Cine';
-          const rating = s.rating?.average ? `⭐ ${s.rating.average}` : '🎬 Estreno';
-          return `
-            <div class="movie-card">
-              <img src="${img}" alt="${s.name}">
-              <div style="padding:8px;">
-                <div style="font-weight:700; font-size:0.82rem; margin-bottom:3px;">${s.name}</div>
-                <div style="font-size:0.72rem; color:var(--star-gold);">${rating} • ${s.language || ''}</div>
-              </div>
-            </div>
-          `;
-        }).join('') || `<div style="font-size:0.82rem;">Sin resultados para "${q}".</div>`;
-      } catch (e) {
-        grid.innerHTML = `<div style="font-size:0.82rem; color:var(--red);">Error de red al consultar API de cine.</div>`;
-      }
-    }
-
-function cargarVideoYouTube() {
-      const raw = document.getElementById('yt-url-input').value.trim();
-      if (!raw) return;
-      const match = raw.match(/(?:v=|\/embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-      const vidId = match ? match[1] : raw;
-      cargarYouTubePorId(vidId);
-    }
-
-    function cargarYouTubePorId(id) {
-      document.getElementById('yt-player').src = `https://www.youtube.com/embed/${id}`;
-    }
-
-    function reproducirLocal(e) {
+    async function reproducirLocal(e) {
       const f = e.target.files[0];
       if (!f) return;
+      await saveMediaToIDB(f);
       const url = URL.createObjectURL(f);
       document.getElementById('fun-player-box').innerHTML = f.type.startsWith('video/')
-        ? `<video controls autoplay src="${url}" style="width:100%; border-radius:10px;"></video>`
-        : `<audio controls autoplay src="${url}" style="width:100%;"></audio>`;
+        ? `<video controls autoplay playsinline src="${url}" style="width:100%; border-radius:10px;"></video>`
+        : `<audio controls autoplay playsinline src="${url}" style="width:100%;"></audio>`;
     }
 
     function cerrarModal(id) { document.getElementById(id).classList.remove('open'); }
 
     function exportarDatos() {
-      const blob = new Blob([JSON.stringify({ myNode, privateMsgs, publicPosts, marketItems, creatorPosts, orbits, notifications, contacts }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ myNode, privateMsgs, publicPosts, marketItems, creatorPosts, orbits, notifications, contacts, roomChats, catalogTitle }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `Respaldo_Star_${myNode.id}.json`;
@@ -1865,9 +3253,11 @@ function cargarVideoYouTube() {
           if (Array.isArray(data.orbits)) orbits = data.orbits;
           if (Array.isArray(data.notifications)) notifications = data.notifications;
           if (Array.isArray(data.contacts)) contacts = data.contacts;
+          if (data.roomChats && typeof data.roomChats === 'object') roomChats = data.roomChats;
+          if (data.catalogTitle) catalogTitle = data.catalogTitle;
           persistAll();
           actualizarTodoUI();
-          alert("✅ Respaldo JSON importado y guardado localmente.");
+          alert("✅ Respaldo JSON importado correctamente.");
         } catch (err) {
           alert("❌ Archivo JSON no válido.");
         }
